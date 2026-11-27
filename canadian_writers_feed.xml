@@ -5,7 +5,7 @@
     <link>https://bibelotages.com/canadian-writers/</link>
     <description>Metadata-only chronological feed of recent entries indexed across Canadian literary blogs, journals, small presses, and Erudit OAI-PMH.</description>
     <language>en-ca</language>
-    <lastBuildDate>Fri, 27 Nov 2026 03:49:23 GMT</lastBuildDate>
+    <lastBuildDate>Fri, 27 Nov 2026 20:33:30 GMT</lastBuildDate>
     <atom:link href="https://bibelotages.com/canadian-writers/feed.xml" rel="self" type="application/rss+xml" />
     <item>
       <title>above/ground press author spotlight #40 : Derek Beaulieu [derek beaulieu, bpNichol, rob mclennan]</title>
@@ -49,20 +49,7 @@
       <category>Adèle Barclay</category>
       <category>Daniel Zomparelli</category>
       <category>Rhiannon Ng Cheng Hin</category>
-      <description>All Lit Up - Picks by David Ly For the reader who knows home is complicated… Skinby Tyler Pennock (Assembly Press) There is something so wonderfully slippery about reading Skin. Its poems move between the intimate, and the uncanny…</description>
-    </item>
-    <item>
-      <title>2026 Digital Festival [Aislinn Hunter, Amal El-Mohtar, Andrew Westoll]</title>
-      <link>https://writersfest.bc.ca/event/digital-festival-2026</link>
-      <guid isPermaLink="true">https://writersfest.bc.ca/event/digital-festival-2026</guid>
-      <pubDate>Tue, 24 Nov 2026 12:00:00 GMT</pubDate>
-      <category>writersfest.bc.ca</category>
-      <category>Aislinn Hunter</category>
-      <category>Amal El-Mohtar</category>
-      <category>Andrew Westoll</category>
-      <category>Billeh Nickerson</category>
-      <category>Briony Penn</category>
-      <description>writersfest.bc.ca - Presented in partnership with Libro.fm, and with the generous support of Hotfusion Communications Inc. Binge-watching worthy of book lovers — get front-row, online access to the 2026 Vancouver Writers Fest! This year’s…</description>
+      <description>All Lit Up - Picks by David Ly For the reader who knows home is complicated … Skin by Tyler Pennock (Assembly Press) There is something so wonderfully slippery about reading Skin. Its poems move between the intimate, and the…</description>
     </item>
     <item>
       <title>Chris Chambers, Missing Mapledown Love Parkette [rob mclennan, Derek McCormack, Al Purdy]</title>
@@ -180,16 +167,6 @@
       <category>League of Canadian Poets</category>
       <category>Diana Hayes</category>
       <description>League of Canadian Poets - Poetry Pause is the League of Canadian Poets’ daily poetry dispatch. Read “Redbird” by Diana Hayes. Redbird By Diana Hayes Copyright © Diana Hayes Previously published in Hawking the Surf (Silver Bow Publishing, 2025).…</description>
-    </item>
-    <item>
-      <title>Online launch Dec 2 [Jeremy Luke Hill, Anna Veprinska]</title>
-      <link>https://ghp-pql.com/blogs/news/online-launch-dec-2</link>
-      <guid isPermaLink="true">https://ghp-pql.com/blogs/news/online-launch-dec-2</guid>
-      <pubDate>Tue, 24 Nov 2026 12:00:00 GMT</pubDate>
-      <category>Gordon Hill Press</category>
-      <category>Jeremy Luke Hill</category>
-      <category>Anna Veprinska</category>
-      <description>Gordon Hill Press - We are having an online launchon Wednesday December 2nd, at 7:00 PM EDT, on Zoom, featuring Tom Halford, Daze Jefferies, Jessica Popeski, Crystal AJ Smith, and Anna Veprinska. Zoom link click here</description>
     </item>
     <item>
       <title>Hugh Thomas’s “broken” translations [Hugh Thomas, Henri Michaux, Sarah Moses]</title>
@@ -1072,6 +1049,28 @@
       <category>Isabelle Dumais</category>
       <category>Michel Pleau</category>
       <description>sodep.qc.ca - Le numéro 113 d’Exit est dirigé par Gérald Gaudet. Dans celui-ci, retrouvez une sélection de poèmes de Sandrine Donkers, Nicholas Giguère, Fernando Carrera et Michel Pleau. Dans la partie « dialogue », retrouvez trois…</description>
+    </item>
+    <item>
+      <title>Études littéraires 53-2 [Alexie Morin, Anne-Marie Desmeules, Annie Lafleur]</title>
+      <link>https://sodep.qc.ca/boutique/etudes-litteraires-53-2/</link>
+      <guid isPermaLink="true">https://sodep.qc.ca/boutique/etudes-litteraires-53-2/</guid>
+      <pubDate>Mon, 23 Nov 2026 12:00:00 GMT</pubDate>
+      <category>sodep.qc.ca</category>
+      <category>Alexie Morin</category>
+      <category>Anne-Marie Desmeules</category>
+      <category>Annie Lafleur</category>
+      <category>Audrée Wilhelmy</category>
+      <category>Dominique Fortier</category>
+      <description>sodep.qc.ca - La littérature québécoise contemporaine semble prendre ses distances face à une vision anthropocentriste du monde qui tendrait à humaniser la nature. Après avoir situé le rapport du sujet à la nature dans notre…</description>
+    </item>
+    <item>
+      <title>Études littéraires 52-3 [Gabrielle Roy]</title>
+      <link>https://sodep.qc.ca/boutique/etudes-litteraires-52-3/</link>
+      <guid isPermaLink="true">https://sodep.qc.ca/boutique/etudes-litteraires-52-3/</guid>
+      <pubDate>Mon, 23 Nov 2026 12:00:00 GMT</pubDate>
+      <category>sodep.qc.ca</category>
+      <category>Gabrielle Roy</category>
+      <description>sodep.qc.ca - Exceptionnellement, la revue Études littéraires présente un numéro à thématique libre, qui défriche des zones encore inexplorées de la recherche littéraire. En proposant une réflexion sur le rapport entre allégorie et…</description>
     </item>
   </channel>
 </rss>
