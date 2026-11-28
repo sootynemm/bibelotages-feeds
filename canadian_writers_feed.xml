@@ -5,7 +5,7 @@
     <link>https://bibelotages.com/canadian-writers/</link>
     <description>Metadata-only chronological feed of recent entries indexed across Canadian literary blogs, journals, small presses, and Erudit OAI-PMH.</description>
     <language>en-ca</language>
-    <lastBuildDate>Sat, 28 Nov 2026 07:28:10 GMT</lastBuildDate>
+    <lastBuildDate>Sat, 28 Nov 2026 15:41:49 GMT</lastBuildDate>
     <atom:link href="https://bibelotages.com/canadian-writers/feed.xml" rel="self" type="application/rss+xml" />
     <item>
       <title>Pre-Order the December 2026 Issue — Blank Spaces Magazine [Catherine Austen, Miriam Edelson]</title>
@@ -312,7 +312,7 @@
       <pubDate>Mon, 23 Nov 2026 12:00:00 GMT</pubDate>
       <category>Freehand Books</category>
       <category>Théodora Armstrong</category>
-      <description>Freehand Books - Freehand Books Skip to content My Account Browse Fiction Short Fiction Nonfiction Graphica Poetry Drama Biblieuphoria News News Upcoming Events Awards In-House Book Clubs Submissions About For Retailers Search for…</description>
+      <description>Freehand Books - Freehand Books My Account Browse Fiction Short Fiction Nonfiction Graphica Poetry Drama Biblieuphoria News News Upcoming Events Awards In-House Book Clubs Submissions About For Retailers Search for: Search Browse…</description>
     </item>
     <item>
       <title>Something of a Mess [Kyo Maclear, Christopher B. Patterson, Kai Cheng Thom]</title>
@@ -346,14 +346,13 @@
       <description>rob mclennan&apos;s blog - this isn’t a product or a song of consumption but a relation whose attrition works away what’s staid and rewarded for it I wanted to be happy, not comfortable without property, I keep a periphery about me, a bower I’m…</description>
     </item>
     <item>
-      <title>Middlemen by Maria Cichosz [Maria Cichosz, Jeff Miller, Los Angeles]</title>
+      <title>Middlemen by Maria Cichosz [Maria Cichosz, Jeff Miller]</title>
       <link>https://miramichireader.ca/2026/11/middlemen-by-maria-cichosz/</link>
       <guid isPermaLink="true">https://miramichireader.ca/2026/11/middlemen-by-maria-cichosz/</guid>
       <pubDate>Sun, 22 Nov 2026 12:00:00 GMT</pubDate>
       <category>The Miramichi Reader</category>
       <category>Maria Cichosz</category>
       <category>Jeff Miller</category>
-      <category>Los Angeles</category>
       <description>The Miramichi Reader - Longing, desire and the pursuit of unattainable love factor heavily in Middlemen, Maria Cichosz’s new novel, a sequel to Cam &amp; Beau (2020). No time is wasted as readers are immediately introduced, or reintroduced, to…</description>
     </item>
     <item>
@@ -552,16 +551,6 @@
       <category>derek beaulieu&apos;s wordpress</category>
       <category>K. B. Thors</category>
       <description>derek beaulieu&apos;s wordpress - I’m grateful to see a review of DO IT WRONG: HOW TO BE A POET IN THE TWENTY-FIRST CENTURY in the latest issue of Alberta View; thank you to K.B. Thors for the consideration!</description>
-    </item>
-    <item>
-      <title>new review of DO IT WRONG [derek beaulieu, K. B. Thors]</title>
-      <link>http://derekbeaulieu.ca/2026/11/20/new-review-of-do-it-wrong/</link>
-      <guid isPermaLink="true">http://derekbeaulieu.ca/2026/11/20/new-review-of-do-it-wrong/</guid>
-      <pubDate>Fri, 20 Nov 2026 12:00:00 GMT</pubDate>
-      <category>derek beaulieu</category>
-      <category>derek beaulieu</category>
-      <category>K. B. Thors</category>
-      <description>derek beaulieu - I’m grateful to see a review of DO IT WRONG: HOW TO BE A POET IN THE TWENTY-FIRST CENTURY in the latest issue of Alberta View; thank you to K.B. Thors for the consideration!</description>
     </item>
     <item>
       <title>Simon Brown&apos;s oh the iffy night (2021) has won the Prix Expozine Award, English Lit category! [rob mclennan, Simon Brown]</title>
@@ -1037,6 +1026,16 @@
       <category>Podcast: On Creative Writing</category>
       <category>Antonio Michael Downing</category>
       <description>Podcast: On Creative Writing - In this episode of On Creative Writing, Sheelagh Caygill welcomes author, musician, and broadcaster Antonio Michael Downing. We share a truly engaging and eclectic conversation as we discuss his memoir Saga Boy , his…</description>
+    </item>
+    <item>
+      <title>You’re closer to the housing crisis than you think [Catherine Leroux, Mona Awad]</title>
+      <link>https://mgln.ai/e/12/cbc.mc.tritondigital.com/CBC_WRITERSANDCO_P/media/writersandco/writersandco-Zeau6fr4-20261113.mp3?ttag=season:3,episode:10</link>
+      <guid isPermaLink="true">https://mgln.ai/e/12/cbc.mc.tritondigital.com/CBC_WRITERSANDCO_P/media/writersandco/writersandco-Zeau6fr4-20261113.mp3?ttag=season:3,episode:10</guid>
+      <pubDate>Wed, 18 Nov 2026 12:00:00 GMT</pubDate>
+      <category>Podcast: Bookends with Mattea Roach</category>
+      <category>Catherine Leroux</category>
+      <category>Mona Awad</category>
+      <description>Podcast: Bookends with Mattea Roach - When Catherine Leroux saw an encampment being dismantled in Montreal, she realized the horror and absurdity of the housing crisis … and that was one moment that inspired her new novel, Republic of Glass . The story…</description>
     </item>
   </channel>
 </rss>
