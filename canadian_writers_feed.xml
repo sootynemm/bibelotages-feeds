@@ -5,7 +5,7 @@
     <link>https://bibelotages.com/canadian-writers/</link>
     <description>Metadata-only chronological feed of recent entries indexed across Canadian literary blogs, journals, small presses, and Erudit OAI-PMH.</description>
     <language>en-ca</language>
-    <lastBuildDate>Sat, 28 Nov 2026 00:13:32 GMT</lastBuildDate>
+    <lastBuildDate>Sat, 28 Nov 2026 00:55:11 GMT</lastBuildDate>
     <atom:link href="https://bibelotages.com/canadian-writers/feed.xml" rel="self" type="application/rss+xml" />
     <item>
       <title>above/ground press author spotlight #40 : Derek Beaulieu [derek beaulieu, bpNichol, rob mclennan]</title>
@@ -28,8 +28,8 @@
       <category>Brett Josef Grubisic</category>
       <category>Alan Twigg</category>
       <category>Catherine Lang</category>
+      <category>Patrick McDonagh</category>
       <category>Richard Mackie</category>
-      <category>Rodney DeCroo</category>
       <description>The British Columbia Review - Very Vancouver: Uncovering the Soul of a West Coast City by Christopher Cheung Toronto: ECW Press, 2026 $26.95 / 9781770418387 Reviewed by Sheldon Goldfarb * There’s a curious moment in Christopher Cheung’s exploration…</description>
     </item>
     <item>
@@ -89,12 +89,11 @@
       <description>liisakovalawomenwriting.substack.com - Episode 76. Welcome to Season 3 of the Women Writing podcast. In this episode, I’m taking a coffee break with award-winning author Darlene Madott. Darlene Madott is an award-winning author of 10 books. Winners and…</description>
     </item>
     <item>
-      <title>TtD supplement #312 : seven questions for Noah Sparrow [Noah Sparrow, rob mclennan, Anne Carson]</title>
+      <title>TtD supplement #312 : seven questions for Noah Sparrow [rob mclennan, Anne Carson]</title>
       <link>https://touchthedonkey.blogspot.com/2026/11/ttd-supplement-312-seven-questions-for.html</link>
       <guid isPermaLink="true">https://touchthedonkey.blogspot.com/2026/11/ttd-supplement-312-seven-questions-for.html</guid>
       <pubDate>Tue, 24 Nov 2026 12:00:00 GMT</pubDate>
       <category>Touch the Donkey</category>
-      <category>Noah Sparrow</category>
       <category>rob mclennan</category>
       <category>Anne Carson</category>
       <description>Touch the Donkey - Noah Sparrow has been recently exiled from Montreal and is now based in Edinburgh, Scotland. His chapbook SPECTACLE/SPECTATOR is out with above/ground press, and a second, Here I am Dying at an Average Pace, is…</description>
@@ -107,15 +106,6 @@
       <category>The Walrus</category>
       <category>Julian Sher</category>
       <description>Indexed from The Walrus.</description>
-    </item>
-    <item>
-      <title>I Found Transitioning Surprisingly Joyful [Mel Woods]</title>
-      <link>https://thewalrus.ca/i-found-transitioning-surprisingly-joyful/</link>
-      <guid isPermaLink="true">https://thewalrus.ca/i-found-transitioning-surprisingly-joyful/</guid>
-      <pubDate>Tue, 24 Nov 2026 12:00:00 GMT</pubDate>
-      <category>The Walrus</category>
-      <category>Mel Woods</category>
-      <description>The Walrus - My experience gives me hope for others in Canada The post I Found Transitioning Surprisingly Joyful first appeared on The Walrus.</description>
     </item>
     <item>
       <title>We’re Hiring! [Alicia Elliott, George Elliott, George Elliott Clarke]</title>
@@ -142,15 +132,6 @@
       <category>Sheila Harrington</category>
       <category>Wade Davis</category>
       <description>The British Columbia Review - Birds of a Feather: Field Notes and Portraits by Don Gunn Madeira Park: Douglas &amp; McIntyre, 2026 $49.95 / 9781771624947 Reviewed by Sheila Harrington * Bird watching is becoming one of the world’s fastest growing…</description>
-    </item>
-    <item>
-      <title>‘Twenty to Eleven’ by Dante Luiz [Jared Schellenberg]</title>
-      <link>https://pulpliterature.com/twenty-to-eleven-by-dante-luiz/</link>
-      <guid isPermaLink="true">https://pulpliterature.com/twenty-to-eleven-by-dante-luiz/</guid>
-      <pubDate>Tue, 24 Nov 2026 12:00:00 GMT</pubDate>
-      <category>Pulp Literature</category>
-      <category>Jared Schellenberg</category>
-      <description>Pulp Literature - Haunted Without Time From Pulp Literature Issue 51, find an excerpt of ‘Twenty to Eleven’ by Dante Luiz below. However, before you get started, I would…</description>
     </item>
     <item>
       <title>Something for Everyone in our Silent Auction [Emily Carr, Kate Heartfield, Mitchell Toews]</title>
@@ -213,7 +194,6 @@
       <category>Haydée Silva</category>
       <category>Hélène Rioux</category>
       <category>Madeleine Stratford</category>
-      <category>Sayaka Araniva-Yanez</category>
       <category>Sonya Malaborza</category>
       <description>sodep.qc.ca - Pour les femmes, le Mexique est dur, souvent meurtrier. Il est aussi le pays de mille résistances. On en trouvera la preuve par dix dans ce numéro d’XYZ dédié à la fiction mexicaine actuelle. Sylvia Aguilar Zéleny…</description>
     </item>
@@ -228,6 +208,15 @@
       <category>Suzanne Jacob</category>
       <category>Sylvie Massicotte</category>
       <description>sodep.qc.ca - Le numéro 159 de la revue XYZ s’intitule « Madame avec ou sans Monsieur ». Madame s’est mariée jeune, madame est veuve, madame fait partie de la haute, madame vit seule, madame est servie ou madame se prend pour une…</description>
+    </item>
+    <item>
+      <title>Spirale 287 [Yoga]</title>
+      <link>https://sodep.qc.ca/boutique/spirale-287/</link>
+      <guid isPermaLink="true">https://sodep.qc.ca/boutique/spirale-287/</guid>
+      <pubDate>Mon, 23 Nov 2026 12:00:00 GMT</pubDate>
+      <category>sodep.qc.ca</category>
+      <category>Yoga</category>
+      <description>sodep.qc.ca - Que veut dire aujourd’hui « prendre soin de soi »? À une époque où la santé est devenue un impératif moral et quasi religieux, la question de l’hygiène de vie demeure encore largement impensée du point de vue de la…</description>
     </item>
     <item>
       <title>Solaris 240 [Claude Bolduc]</title>
@@ -249,11 +238,12 @@
       <description>sodep.qc.ca - Au sommaire des fictions: la nouvelle lauréate de la 10e édition du prix Joël-Champetier, « Existences à hygrométrie variable », de l’autrice française Anne Goudour. Ayant choisi ce texte pour son écriture douce et…</description>
     </item>
     <item>
-      <title>Solaris 238 [Rosalie Demers]</title>
+      <title>Solaris 238 [Michel Lemieux, Rosalie Demers]</title>
       <link>https://sodep.qc.ca/boutique/solaris-238/</link>
       <guid isPermaLink="true">https://sodep.qc.ca/boutique/solaris-238/</guid>
       <pubDate>Mon, 23 Nov 2026 12:00:00 GMT</pubDate>
       <category>sodep.qc.ca</category>
+      <category>Michel Lemieux</category>
       <category>Rosalie Demers</category>
       <description>sodep.qc.ca - Le volet fiction de Solaris 238 (automne 2025) commence fort avec « Le Silence de Mu », de Frédéric Parrot. Encore une fois (c’est une de ses grandes forces), il nous amène là où on ne l’attend pas. Suit « Les Ruines…</description>
     </item>
@@ -314,21 +304,32 @@
       <description>sodep.qc.ca - Le numéro part sur les chapeaux de roues avec la horde des « B », car Sylvie Bérard, Alain Bergeron, Josée Bérubé, Geneviève Blouin et Claude Bolduc vous en feront voir de toutes les couleurs. D’abord avec les amours…</description>
     </item>
     <item>
-      <title>Solaris 232 [Natasha Beaulieu]</title>
+      <title>Solaris 232 [Claude Lalumière, Natasha Beaulieu]</title>
       <link>https://sodep.qc.ca/boutique/solaris-232/</link>
       <guid isPermaLink="true">https://sodep.qc.ca/boutique/solaris-232/</guid>
       <pubDate>Mon, 23 Nov 2026 12:00:00 GMT</pubDate>
       <category>sodep.qc.ca</category>
+      <category>Claude Lalumière</category>
       <category>Natasha Beaulieu</category>
       <description>sodep.qc.ca - Dans le numéro 232 de Solaris, on y présente Annie Tenaglio, la grande gagnante du Prix Solaris 2024 avec son texte «La Douleur des crépuscules», en plus de nombreux articles et fictions de Colleen Anderson, Sébastien…</description>
     </item>
     <item>
-      <title>Séquences 346 [Sophie Bédard]</title>
+      <title>Siggi. Le magazine de sociologie 8 [Los Angeles]</title>
+      <link>https://sodep.qc.ca/boutique/siggi-le-magazine-de-sociologie-8/</link>
+      <guid isPermaLink="true">https://sodep.qc.ca/boutique/siggi-le-magazine-de-sociologie-8/</guid>
+      <pubDate>Mon, 23 Nov 2026 12:00:00 GMT</pubDate>
+      <category>sodep.qc.ca</category>
+      <category>Los Angeles</category>
+      <description>sodep.qc.ca - Le dégoût met immédiatement fin à la possibilité du lien social. L’écrivain polonais Witold Gombrowicz remarquait qu’il « est plus facile d’en venir à détester quelqu’un parce qu’il se fourre les doigts dans le nez que…</description>
+    </item>
+    <item>
+      <title>Séquences 346 [Sophie Bédard, Sophie Bédard Marcotte]</title>
       <link>https://sodep.qc.ca/boutique/sequences-346/</link>
       <guid isPermaLink="true">https://sodep.qc.ca/boutique/sequences-346/</guid>
       <pubDate>Mon, 23 Nov 2026 12:00:00 GMT</pubDate>
       <category>sodep.qc.ca</category>
       <category>Sophie Bédard</category>
+      <category>Sophie Bédard Marcotte</category>
       <description>sodep.qc.ca - Voici le numéro 346 (printemps 2026) de Séquences – La revue de cinéma! En couverture, vous trouverez Bedrock, le premier long métrage de le·la cinéaste montréalais·e d’origine polonaise Kinga Michalska. Un dossier…</description>
     </item>
     <item>
@@ -341,14 +342,42 @@
       <description>sodep.qc.ca - Voici le numéro d’automne (344) de Séquences – La revue de cinéma! En couverture, vous trouverez le nouveau documentaire du cinéaste québécois Julien Elie: Shifting Baselines. Un dossier complet, incluant une critique…</description>
     </item>
     <item>
-      <title>Séquences 343 [Catherine Léger, Denis Côté]</title>
+      <title>Séquences 343 [Catherine Léger, Chloé Robichaud, Denis Côté]</title>
       <link>https://sodep.qc.ca/boutique/sequences-343/</link>
       <guid isPermaLink="true">https://sodep.qc.ca/boutique/sequences-343/</guid>
       <pubDate>Mon, 23 Nov 2026 12:00:00 GMT</pubDate>
       <category>sodep.qc.ca</category>
       <category>Catherine Léger</category>
+      <category>Chloé Robichaud</category>
       <category>Denis Côté</category>
       <description>sodep.qc.ca - Voici le numéro estival (343) de Séquences – La revue de cinéma! En couverture, vous trouverez le film estival par excellence: Deux femmes en or, nouveau long métrage de la cinéaste québécoise Chloé Robichaud. Un…</description>
+    </item>
+    <item>
+      <title>Séquences 342 [Jean-Marc Vallée]</title>
+      <link>https://sodep.qc.ca/boutique/sequences-342/</link>
+      <guid isPermaLink="true">https://sodep.qc.ca/boutique/sequences-342/</guid>
+      <pubDate>Mon, 23 Nov 2026 12:00:00 GMT</pubDate>
+      <category>sodep.qc.ca</category>
+      <category>Jean-Marc Vallée</category>
+      <description>sodep.qc.ca - Voici le numéro printanier (342) de Séquences – La revue de cinéma! En couverture, vous trouverez Le plein potentiel, deuxième long métrage de la cinéaste montréalaise, originaire de Rivière-du-Loup, Annie St-Pierre.…</description>
+    </item>
+    <item>
+      <title>Séquences 340 [Kazik Radwanski]</title>
+      <link>https://sodep.qc.ca/boutique/sequences-340/</link>
+      <guid isPermaLink="true">https://sodep.qc.ca/boutique/sequences-340/</guid>
+      <pubDate>Mon, 23 Nov 2026 12:00:00 GMT</pubDate>
+      <category>sodep.qc.ca</category>
+      <category>Kazik Radwanski</category>
+      <description>sodep.qc.ca - Dans le numéro 340 de la revue Séquences,vous trouverez une œuvre qui fera bientôt sa première québécoise en Compétition nationale au Festival du nouveau cinéma – FNC de Montréal avant de rejoindre nos salles: Matt and…</description>
+    </item>
+    <item>
+      <title>Séquences 338 [Chloé Leriche]</title>
+      <link>https://sodep.qc.ca/boutique/sequences-338/</link>
+      <guid isPermaLink="true">https://sodep.qc.ca/boutique/sequences-338/</guid>
+      <pubDate>Mon, 23 Nov 2026 12:00:00 GMT</pubDate>
+      <category>sodep.qc.ca</category>
+      <category>Chloé Leriche</category>
+      <description>sodep.qc.ca - Vous trouverez dans le numéro 338 de la revue Séquences, entre autres, un dossier sur Soleils Atikamekw, deuxième long métrage de Chloé Leriche, des critiques de plusieurs films marquants, dont The Zone of Interest…</description>
     </item>
     <item>
       <title>Planches Hors-série 1 [Francis Desharnais, Iris Boudreau]</title>
@@ -413,6 +442,7 @@
       <category>Djibril Morissette-Phan</category>
       <category>Jehane Benoît</category>
       <category>Sophie Bédard</category>
+      <category>Sophie Escabasse</category>
       <description>sodep.qc.ca - Ce sont 12 récits originaux, tous plus variés les uns que les autres, qui se déploient dans ce numéro 21. À notre habitude, les plumes établies et émergentes se côtoient pour offrir une panoplie d’histoires qui vous…</description>
     </item>
     <item>
@@ -546,6 +576,7 @@
       <category>Dominique Scali</category>
       <category>Michel Giguère</category>
       <category>Michel Pleau</category>
+      <category>Patrick Bergeron</category>
       <category>Pierre Morency</category>
       <description>sodep.qc.ca - En couverture du numéro 171 de la revue Nuit blanche, sous le regard de la photographe Sophie Gagnon-Bergeron, retrouvez Dominique Scali, que l’on pourrait presque confondre avec Danaé Poussin, l’insulaire héroïne du…</description>
     </item>
@@ -641,11 +672,12 @@
       <description>sodep.qc.ca - Le numéro 28 de Nouveau Projet est divisé en deux grandes parties: il revisite dans un premier temps l’année qui touche à sa fin pour ensuite jeter un regard prospectif sur 2025. Bien d’autres surprises vous attendent…</description>
     </item>
     <item>
-      <title>Nouveau Projet 27 [Dominique Fortier, Marie-Andrée Gill, Mathieu Gosselin]</title>
+      <title>Nouveau Projet 27 [Anne-Marie Cadieux, Dominique Fortier, Marie-Andrée Gill]</title>
       <link>https://sodep.qc.ca/boutique/nouveau-projet-27/</link>
       <guid isPermaLink="true">https://sodep.qc.ca/boutique/nouveau-projet-27/</guid>
       <pubDate>Mon, 23 Nov 2026 12:00:00 GMT</pubDate>
       <category>sodep.qc.ca</category>
+      <category>Anne-Marie Cadieux</category>
       <category>Dominique Fortier</category>
       <category>Marie-Andrée Gill</category>
       <category>Mathieu Gosselin</category>
@@ -666,12 +698,13 @@
       <description>sodep.qc.ca - Devant l’éventualité de voir l’emblématique bâtiment du 1, rue Van Horne métamorphosé par un développeur privé, la journaliste Diane Bérard s’intéresse à la valeur sociale du patrimoine auquel s’identifie la population…</description>
     </item>
     <item>
-      <title>Nouveau Projet 25 [Jimmy Beaulieu, Kateri Lemmens, Véronique Côté]</title>
+      <title>Nouveau Projet 25 [Jimmy Beaulieu, Jonathan Livernois, Kateri Lemmens]</title>
       <link>https://sodep.qc.ca/boutique/nouveau-projet-25/</link>
       <guid isPermaLink="true">https://sodep.qc.ca/boutique/nouveau-projet-25/</guid>
       <pubDate>Mon, 23 Nov 2026 12:00:00 GMT</pubDate>
       <category>sodep.qc.ca</category>
       <category>Jimmy Beaulieu</category>
+      <category>Jonathan Livernois</category>
       <category>Kateri Lemmens</category>
       <category>Véronique Côté</category>
       <description>sodep.qc.ca - Voici ce que vous retrouverez au sommaire du vingt-cinquième numéro de Nouveau Projet: L’autrice Véronique Côté nous parle des paysages qui nous sont dérobés, et de la nécessité de les protéger. À l’occasion des 50 ans…</description>
@@ -695,7 +728,7 @@
       <category>Geneviève Letarte</category>
       <category>Jacques Brault</category>
       <category>Jacques Godbout</category>
-      <category>Lise Bissonnette</category>
+      <category>Jonathan Livernois</category>
       <description>sodep.qc.ca - Dans ce numéro, la revue vous invite à explorer l’espoir et à penser l’avenir par une diversité de voix et de générations. Yvon Rivard établit un dialogue lumineux entre Catherine Dorion et Pierre Vadeboncoeur. Éric…</description>
     </item>
     <item>
@@ -734,16 +767,16 @@
       <description>sodep.qc.ca - Qui est Alain Farah? Cette question, en apparence fort anodine, mérite qu’on s’y attarde: en effet, derrière la persona littéraire qu’a peaufinée, au fil des ans, Alain Farah se cache un écrivain talentueux et sensible…</description>
     </item>
     <item>
-      <title>Lettres québécoises 198 [Andréane Frenette-Vallières, Jean-Philippe Pleau, Lynda Dion]</title>
+      <title>Lettres québécoises 198 [Andréane Frenette-Vallières, Chris Bergeron, Jean-Philippe Pleau]</title>
       <link>https://sodep.qc.ca/boutique/lettres-quebecoises-198/</link>
       <guid isPermaLink="true">https://sodep.qc.ca/boutique/lettres-quebecoises-198/</guid>
       <pubDate>Mon, 23 Nov 2026 12:00:00 GMT</pubDate>
       <category>sodep.qc.ca</category>
       <category>Andréane Frenette-Vallières</category>
+      <category>Chris Bergeron</category>
       <category>Jean-Philippe Pleau</category>
       <category>Lynda Dion</category>
       <category>Marie-Pier Lafontaine</category>
-      <category>Marie-Sissi Labrèche</category>
       <description>sodep.qc.ca - Depuis le tournant des décennies 1990 et 2000, les écritures de soi, en particulier l’autofiction, ont fait couler beaucoup d’encre. Vingt-cinq ans plus tard, quel bilan peut-on dresser de ces récits, autobiographies…</description>
     </item>
     <item>
@@ -773,16 +806,16 @@
       <description>sodep.qc.ca - Ce numéro est l’occasion de célébrer l’œuvre protéiforme et foisonnante de Simon Boulerice. Maniant avec une grande aisance les mots, l’auteur les agence de multiples façons, donnant ainsi naissance à des romans, des…</description>
     </item>
     <item>
-      <title>Lettres québécoises 194 [Éric Chacour, Laure Morali, Mélikah Abdelmoumen]</title>
+      <title>Lettres québécoises 194 [Danielle Laurin, Éric Chacour, Laure Morali]</title>
       <link>https://sodep.qc.ca/boutique/lettres-quebecoises-194/</link>
       <guid isPermaLink="true">https://sodep.qc.ca/boutique/lettres-quebecoises-194/</guid>
       <pubDate>Mon, 23 Nov 2026 12:00:00 GMT</pubDate>
       <category>sodep.qc.ca</category>
+      <category>Danielle Laurin</category>
       <category>Éric Chacour</category>
       <category>Laure Morali</category>
       <category>Mélikah Abdelmoumen</category>
       <category>Michel Jean</category>
-      <category>Philippe Manevy</category>
       <description>sodep.qc.ca - Ce numéro 194 explore l’œuvre de Michel Jean, romancier et journaliste innu. Dirigé par notre rédactrice en chef, Mélikah Abdelmoumen, le dossier abordera les traces laissées par le premier métier de l’auteur, celui…</description>
     </item>
     <item>
@@ -905,13 +938,14 @@
       <description>sodep.qc.ca - Au sommaire de ce numéro des Cahiers de lecture de l’Action nationale, trouvez un entretien avec Étienne‑Alexandre Beauregard, auteur de l’essai Le retour des Bleus (2024). S’y trouvent également des recensions…</description>
     </item>
     <item>
-      <title>Les Cahiers de lecture 18-1 [Cyrille Barrette, Pierre Céré]</title>
+      <title>Les Cahiers de lecture 18-1 [Cyrille Barrette, Pierre Céré, Ted Rutland]</title>
       <link>https://sodep.qc.ca/boutique/les-cahiers-de-lecture-18-1/</link>
       <guid isPermaLink="true">https://sodep.qc.ca/boutique/les-cahiers-de-lecture-18-1/</guid>
       <pubDate>Mon, 23 Nov 2026 12:00:00 GMT</pubDate>
       <category>sodep.qc.ca</category>
       <category>Cyrille Barrette</category>
       <category>Pierre Céré</category>
+      <category>Ted Rutland</category>
       <description>sodep.qc.ca - Les Cahiers de lecture de l’Action nationale ouvrent les pages de leur numéro aux auteurs·rices pour approfondir des questions soulevées dans leurs essais. Pierre Céré raconte le scandale de la Fonderie Horne tandis…</description>
     </item>
     <item>
@@ -1025,30 +1059,33 @@
       <description>sodep.qc.ca - Premier dossier de cette année anniversaire (Jeu célèbre ses 50 ans en 2026), retour dans l’effervescence des années 70 qui ont vu la naissance du théâtre québécois contemporain. Jeu était alors au cœur de l’action, de…</description>
     </item>
     <item>
-      <title>JEU Revue de théâtre 196 [Debbie Lynch-White]</title>
+      <title>JEU Revue de théâtre 196 [Anne-Marie Cadieux, David Boutin, Debbie Lynch-White]</title>
       <link>https://sodep.qc.ca/boutique/jeu-revue-de-theatre-196/</link>
       <guid isPermaLink="true">https://sodep.qc.ca/boutique/jeu-revue-de-theatre-196/</guid>
       <pubDate>Mon, 23 Nov 2026 12:00:00 GMT</pubDate>
       <category>sodep.qc.ca</category>
+      <category>Anne-Marie Cadieux</category>
+      <category>David Boutin</category>
       <category>Debbie Lynch-White</category>
       <description>sodep.qc.ca - Le dossier porte sur l’une des metteuses en scène les plus importantes actuellement au Québec: Angela Konrad. La directrice artistique de l’Usine C prépare son Hamlet qui sera présenté en février 2026. Ses…</description>
     </item>
     <item>
-      <title>JEU Revue de théâtre 195 [Évelyne de la Chenelière]</title>
+      <title>JEU Revue de théâtre 195 [Evelyne de la Chenelière]</title>
       <link>https://sodep.qc.ca/boutique/jeu-revue-de-theatre-195/</link>
       <guid isPermaLink="true">https://sodep.qc.ca/boutique/jeu-revue-de-theatre-195/</guid>
       <pubDate>Mon, 23 Nov 2026 12:00:00 GMT</pubDate>
       <category>sodep.qc.ca</category>
-      <category>Évelyne de la Chenelière</category>
+      <category>Evelyne de la Chenelière</category>
       <description>sodep.qc.ca - Palimpseste: que voilà un beau mot pour parler de phénomènes qui foisonnent dans les productions scéniques actuelles! Qu’il s’agisse d’adaptation, de réécriture, de transposition, de superposition, d’accumulation, les…</description>
     </item>
     <item>
-      <title>JEU Revue de théâtre 190 [Évelyne de la Chenelière]</title>
+      <title>JEU Revue de théâtre 190 [Evelyne de la Chenelière, Steve Gagnon]</title>
       <link>https://sodep.qc.ca/boutique/jeu-revue-de-theatre-190/</link>
       <guid isPermaLink="true">https://sodep.qc.ca/boutique/jeu-revue-de-theatre-190/</guid>
       <pubDate>Mon, 23 Nov 2026 12:00:00 GMT</pubDate>
       <category>sodep.qc.ca</category>
-      <category>Évelyne de la Chenelière</category>
+      <category>Evelyne de la Chenelière</category>
+      <category>Steve Gagnon</category>
       <description>sodep.qc.ca - Le dossier «Cirque à tout faire» du numéro 190 de la revue JEU rend hommage au cirque québécois. À lire aussi sous «Dialogue», les dramaturges qui jouent parfois leurs propres textes, Évelyne de la Chenelière et Steve…</description>
     </item>
     <item>
@@ -1061,12 +1098,13 @@
       <description>sodep.qc.ca - Histoire Québec souligne dans ce numéro le bicentenaire de l’ouverture du canal de Lachine. Sous la direction de l’historien Alain Gelly, la thématique présente son texte ainsi que ceux de Matthieu Paradis, conseiller…</description>
     </item>
     <item>
-      <title>Histoire Québec 30-4 [Alexandre Klein]</title>
+      <title>Histoire Québec 30-4 [Alexandre Klein, Joseph Graham]</title>
       <link>https://sodep.qc.ca/boutique/histoire-quebec-30-4/</link>
       <guid isPermaLink="true">https://sodep.qc.ca/boutique/histoire-quebec-30-4/</guid>
       <pubDate>Mon, 23 Nov 2026 12:00:00 GMT</pubDate>
       <category>sodep.qc.ca</category>
       <category>Alexandre Klein</category>
+      <category>Joseph Graham</category>
       <description>sodep.qc.ca - Ce numéro du magazine met en lumière le patrimoine lié à la santé. Juliette Delrieu présente cinq vases d’exposition de la pharmacie W.-E. Brunet de Québec, récemment acquis par la Société québécoise d’histoire de la…</description>
     </item>
     <item>
@@ -1077,34 +1115,6 @@
       <category>sodep.qc.ca</category>
       <category>Alain Roy</category>
       <description>sodep.qc.ca - Ariane Blanchet-Robitaille analyse le « saint habit » des Augustines, entre symbole spirituel et témoin communautaire. Cynthia Cooper, conservatrice au Musée McCord Stewart, nous plonge dans l’univers des créateurs de…</description>
-    </item>
-    <item>
-      <title>Histoire Québec 30-2 [Léandre Bergeron]</title>
-      <link>https://sodep.qc.ca/boutique/histoire-quebec-30-2/</link>
-      <guid isPermaLink="true">https://sodep.qc.ca/boutique/histoire-quebec-30-2/</guid>
-      <pubDate>Mon, 23 Nov 2026 12:00:00 GMT</pubDate>
-      <category>sodep.qc.ca</category>
-      <category>Léandre Bergeron</category>
-      <description>sodep.qc.ca - En matière de musée et de muséologie, le Québec rayonne! Dans ce dossier thématique, retrouverez des articles traitant de projets originaux inspirés par la nouvelle muséologie avec des contributions du Musée d’art…</description>
-    </item>
-    <item>
-      <title>Histoire Québec 30-1 [Léandre Bergeron]</title>
-      <link>https://sodep.qc.ca/boutique/histoire-quebec-30-1/</link>
-      <guid isPermaLink="true">https://sodep.qc.ca/boutique/histoire-quebec-30-1/</guid>
-      <pubDate>Mon, 23 Nov 2026 12:00:00 GMT</pubDate>
-      <category>sodep.qc.ca</category>
-      <category>Léandre Bergeron</category>
-      <description>sodep.qc.ca - Au fil de l’histoire québécoise, de nombreuses femmes ont lutté pour leur liberté et leur reconnaissance. Les lectrices et lecteurs sont invités à rencontrer quelques unes de ces femmes: exilées acadiennes devenus…</description>
-    </item>
-    <item>
-      <title>Femmes de parole 9 [Bernard Pozier, Nancy R Lange]</title>
-      <link>https://sodep.qc.ca/boutique/femmes-de-parole-9/</link>
-      <guid isPermaLink="true">https://sodep.qc.ca/boutique/femmes-de-parole-9/</guid>
-      <pubDate>Mon, 23 Nov 2026 12:00:00 GMT</pubDate>
-      <category>sodep.qc.ca</category>
-      <category>Bernard Pozier</category>
-      <category>Nancy R Lange</category>
-      <description>sodep.qc.ca - Passeuse de mots, Louise Blouin consacra la plus grande partie de sa vie à transmettre sa passion de la poésie à ses étudiant·es au Cégep et aux poètes qui eurent la chance d’être publié·es aux Écrits des Forges…</description>
     </item>
   </channel>
 </rss>
