@@ -370,7 +370,7 @@
       ];
       lines.push(row.map(csvCell).join(","));
     }
-    return lines.join("\r\n") + "\r\n";
+    return "\uFEFF" + lines.join("\r\n") + "\r\n";
   }
 
   function buildMarkdownExport(modeTitle, updatedLabel, items) {
@@ -464,6 +464,28 @@
     return true;
   }
 
+  function buildGoogleCalendarUrl(item) {
+    var startIso = item.start_date || item.end_date || "";
+    var endIso = item.end_date || startIso;
+    if (!startIso) return "";
+    var dtStart = startIso.replace(/-/g, "");
+    var dtEnd = addDaysIso(endIso, 1) || dtStart;
+    var url = item.call_url || item.main_url || "https://bibelotages.com/";
+    var descParts = [];
+    if (item.dates) descParts.push("Dates: " + item.dates);
+    if (item.fee) descParts.push("Cost: " + item.fee);
+    if (item.notes) descParts.push(item.notes);
+    descParts.push("Source: " + url);
+    var params = [
+      "action=TEMPLATE",
+      "text=" + encodeURIComponent(item.name || "Literary Event"),
+      "dates=" + encodeURIComponent(dtStart + "/" + dtEnd),
+      "details=" + encodeURIComponent(descParts.join("\n")),
+      "location=" + encodeURIComponent(item.location || "Canada")
+    ];
+    return "https://calendar.google.com/calendar/render?" + params.join("&");
+  }
+
   // Ghost member email auto-fill helper (shared across mounted cards)
   var ghostMemberState = {
     checked: false,
@@ -523,7 +545,7 @@
       showSubmittable: true,
       showFormat: false,
       showRecurring: false,
-      showIcs: false,
+      showIcs: true,
       showLineage: false
     },
     events: {
@@ -588,7 +610,7 @@
       showSubmittable: false,
       showFormat: false,
       showRecurring: false,
-      showIcs: false,
+      showIcs: true,
       showLineage: false,
       showGrantFilters: true,
       showCalendar: false
@@ -768,11 +790,11 @@
     utilityLeft.appendChild(btnAdd);
     utilityLeft.appendChild(btnReport);
 
-    var btnExportCsv = el("button", "ck-btn ck-btn--compact", "Export CSV");
+    var btnExportCsv = el("button", "ck-btn ck-btn--compact", "Export to Excel");
     btnExportCsv.type = "button";
     var btnExportMd = el("button", "ck-btn ck-btn--compact", "Export Markdown");
     btnExportMd.type = "button";
-    var btnPrint = el("button", "ck-btn ck-btn--compact", "Print / Save PDF");
+    var btnPrint = el("button", "ck-btn ck-btn--compact", "Print / Export PDF");
     btnPrint.type = "button";
     utilityRight.appendChild(btnExportCsv);
     utilityRight.appendChild(btnExportMd);
@@ -1150,6 +1172,9 @@
         btn.addEventListener("click", function () {
           state.statusFilter = spec.key;
           state.userToggledPast = false;
+          state.userPickedCalYear = false;
+          state.calMonth = null;
+          state.calDay = null;
           syncPills();
           renderList();
           audit.push("filter_change", { mode: mode, facet: "status", value: spec.key });
@@ -1172,6 +1197,9 @@
         var next = !getter();
         setter(next);
         state.userToggledPast = false;
+        state.userPickedCalYear = false;
+        state.calMonth = null;
+        state.calDay = null;
         syncPills();
         renderList();
         audit.push("filter_change", { mode: mode, facet: key, value: next });
@@ -1268,6 +1296,7 @@
       state.locationFilter = "";
       state.sortBy = "default";
       state.userToggledPast = false;
+      state.userPickedCalYear = false;
       state.calMonth = null;
       state.calDay = null;
       searchInput.value = "";
@@ -1353,6 +1382,8 @@
         var cls = state.viewMode === "cards" ? "ck-list ck-list--cards" : "ck-list ck-list--list";
         listEl.className = cls;
         pastListEl.className = cls;
+      } else if (prevMode !== "calendar") {
+        state.userPickedCalYear = false;
       }
 
       if (prevMode !== state.viewMode && (prevMode === "calendar" || state.viewMode === "calendar")) {
@@ -1393,6 +1424,9 @@
     searchInput.addEventListener("input", function () {
       state.query = searchInput.value || "";
       state.userToggledPast = false;
+      state.userPickedCalYear = false;
+      state.calMonth = null;
+      state.calDay = null;
       renderList();
       window.clearTimeout(searchDebounce);
       searchDebounce = window.setTimeout(function () {
@@ -1405,6 +1439,9 @@
     locSelect.addEventListener("change", function () {
       state.locationFilter = locSelect.value || "";
       state.userToggledPast = false;
+      state.userPickedCalYear = false;
+      state.calMonth = null;
+      state.calDay = null;
       renderList();
       audit.push("filter_change", { mode: mode, facet: "location", value: state.locationFilter });
     });
@@ -1413,6 +1450,9 @@
       formatSelect.addEventListener("change", function () {
         state.formatFilter = formatSelect.value || "";
         state.userToggledPast = false;
+        state.userPickedCalYear = false;
+        state.calMonth = null;
+        state.calDay = null;
         syncPills();
         renderList();
         audit.push("filter_change", { mode: mode, facet: "format", value: state.formatFilter });
@@ -1953,6 +1993,22 @@
           audit.push("ics_download", { mode: mode, id: item.id, name: item.name, date: item.start_date });
         });
         right.appendChild(icsBtn);
+
+        var gcalUrl = buildGoogleCalendarUrl(item);
+        if (gcalUrl) {
+          var gcalLink = el("a", "ck-inline-action ck-gcal-btn");
+          gcalLink.href = gcalUrl;
+          gcalLink.target = "_blank";
+          gcalLink.rel = "noopener noreferrer";
+          gcalLink.title = "Add to Google Calendar";
+          gcalLink.setAttribute("aria-label", "Add " + item.name + " to Google Calendar");
+          gcalLink.appendChild(createCalendarIconSvg());
+          gcalLink.appendChild(el("span", "", "Google Calendar"));
+          gcalLink.addEventListener("click", function () {
+            audit.push("gcal_click", { mode: mode, id: item.id, name: item.name, date: item.start_date || item.end_date });
+          });
+          right.appendChild(gcalLink);
+        }
       }
 
       var lineagePanel = null;
@@ -2093,18 +2149,28 @@
         }
       }
 
+      function pickNearestAvailableYear(targetYr, years) {
+        if (!years || years.length === 0) return targetYr;
+        if (years.indexOf(targetYr) !== -1) return targetYr;
+        var bestYr = years[0];
+        var bestDist = Math.abs(bestYr - targetYr);
+        for (var yi = 1; yi < years.length; yi++) {
+          var candYr = years[yi];
+          var candDist = Math.abs(candYr - targetYr);
+          if (candDist < bestDist || (candDist === bestDist && candYr >= targetYr && bestYr < targetYr)) {
+            bestYr = candYr;
+            bestDist = candDist;
+          }
+        }
+        return bestYr;
+      }
+
       var availableYears = Object.keys(yearItemLists).map(Number).sort(function (a, b) { return a - b; });
       var todayParsed = parseIsoDate(state.today);
       var defaultYear = todayParsed ? todayParsed.year : new Date().getFullYear();
 
       if (state.calYear === null || (!state.userPickedCalYear && availableYears.length > 0 && availableYears.indexOf(state.calYear) === -1)) {
-        if (availableYears.indexOf(defaultYear) !== -1) {
-          state.calYear = defaultYear;
-        } else if (availableYears.length > 0) {
-          state.calYear = availableYears[availableYears.length - 1];
-        } else {
-          state.calYear = defaultYear;
-        }
+        state.calYear = pickNearestAvailableYear(defaultYear, availableYears);
       }
 
       var activeYear = state.calYear;
@@ -2158,7 +2224,9 @@
         audit.push("calendar_year", { mode: mode, year: state.calYear });
       });
 
-      var yearTitle = el("h2", "ck-cal-year-title", String(activeYear));
+      var yearTitle = el("span", "ck-cal-year-title", String(activeYear));
+      yearTitle.setAttribute("role", "heading");
+      yearTitle.setAttribute("aria-level", "2");
 
       var nextBtn = el("button", "ck-btn ck-btn--compact", (activeYear + 1) + " >");
       nextBtn.type = "button";
@@ -2216,6 +2284,46 @@
       }
 
       calendarEl.appendChild(headerBar);
+
+      if (undatedItems.length > 0 || yearItems.length === 0) {
+        var bannerEl = el("div", "ck-cal-banner");
+        var datedNoun = mode === "submissions"
+          ? (yearItems.length === 1 ? "dated deadline" : "dated deadlines")
+          : ("dated " + (yearItems.length === 1 ? "listing" : cfg.nounPlural));
+        var bannerParts = [yearItems.length + " " + datedNoun + " in " + activeYear];
+        if (undatedItems.length > 0) {
+          if (mode === "submissions") {
+            bannerParts.push(undatedItems.length + " rolling / year-round " + (undatedItems.length === 1 ? "call" : "calls") + " open anytime below");
+          } else {
+            bannerParts.push(undatedItems.length + " ongoing / check-site " + cfg.nounPlural + " listed below");
+          }
+        }
+        bannerEl.appendChild(el("p", "ck-cal-banner__text", bannerParts.join(" \u00b7 ")));
+
+        if (availableYears.length > 0 && (yearItems.length === 0 || availableYears.length > 1)) {
+          var jumpWrap = el("div", "ck-cal-banner__jumps");
+          jumpWrap.appendChild(el("span", "ck-cal-banner__label", "Jump to:"));
+          for (var jIdx = 0; jIdx < availableYears.length; jIdx++) {
+            (function (jy) {
+              var jCnt = yearItemLists[jy].length;
+              var jBtn = el("button", "ck-cal-year-btn", jy + " (" + jCnt + ")");
+              jBtn.type = "button";
+              jBtn.setAttribute("aria-pressed", jy === activeYear ? "true" : "false");
+              jBtn.addEventListener("click", function () {
+                state.calYear = jy;
+                state.calMonth = null;
+                state.calDay = null;
+                state.userPickedCalYear = true;
+                renderList();
+                audit.push("calendar_year", { mode: mode, year: jy });
+              });
+              jumpWrap.appendChild(jBtn);
+            })(availableYears[jIdx]);
+          }
+          bannerEl.appendChild(jumpWrap);
+        }
+        calendarEl.appendChild(bannerEl);
+      }
 
       // 2. Stylized Mini-Calendar Grid (upcoming/active months only unless viewing Past and Closed)
       var gridEl = el("div", "ck-cal-grid");
@@ -2325,7 +2433,9 @@
         })(mo);
       }
 
-      calendarEl.appendChild(gridEl);
+      if (gridEl.childNodes.length > 0) {
+        calendarEl.appendChild(gridEl);
+      }
 
       // 3. Chronological Dated Listings Below the 12-Month Grid
       var selectedItems;
@@ -2369,7 +2479,7 @@
         resultsWrap.appendChild(el("div", "ck-empty", emptyMsg));
       }
 
-      // Compact collapsed note for undated / check-site items
+      // Compact collapsed note for undated / check-site items (auto-open when year has 0 dated items)
       state.undatedItemsCache = undatedItems;
       state.undatedRendered = false;
       if (undatedItems.length > 0) {
@@ -2386,6 +2496,11 @@
             state.undatedRendered = true;
           }
         });
+        if (yearItems.length === 0) {
+          undatedFold.open = true;
+          populateListNode(undatedList, state.undatedItemsCache);
+          state.undatedRendered = true;
+        }
         resultsWrap.appendChild(undatedFold);
       }
 
