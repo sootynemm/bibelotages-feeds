@@ -671,6 +671,59 @@ body:has([data-canuckos-mode]),
   cursor: default;
 }
 
+/* Native Ubud social media icon strip right beside verified titles */
+.ck-socials {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin-left: var(--space-2);
+}
+
+.ck-social-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  color: var(--color-text-secondary);
+  text-decoration: none;
+  border-radius: var(--space-2);
+  transition: color 0.15s ease, transform 0.15s ease;
+}
+
+.ck-social-link:hover,
+.ck-social-link:focus-visible {
+  color: var(--color-text-primary);
+  transform: translateY(-1px);
+}
+
+.ck-social-icon {
+  display: block;
+  width: 17px;
+  height: 17px;
+  fill: currentColor;
+}
+
+/* Local-only editorial verification triage button (never shown on live Ghost) */
+.ck-editorial-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px var(--space-6, 6px);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--space-4);
+  background-color: transparent;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xxsmall);
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+.ck-editorial-btn:hover,
+.ck-editorial-btn:focus-visible {
+  border-color: var(--color-text-primary);
+  color: var(--color-text-primary);
+}
+
 .ck-badge {
   display: inline-flex;
   align-items: center;

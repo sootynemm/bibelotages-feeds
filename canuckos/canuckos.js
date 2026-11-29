@@ -1356,6 +1356,94 @@
       entry.btn.hidden = (!alwaysShow && n <= 0);
     }
 
+    var IS_LOCAL_EDITORIAL = (function () {
+      try {
+        return window.location.protocol === "file:" || /(?:^\?|&)editorial=1(?:&|$)/i.test(window.location.search || "");
+      } catch (e) {
+        return false;
+      }
+    })();
+
+    // Exact Ubud native Evil Icons (50x50) + Ubud Mastodon + Bluesky SVG paths
+    var UBUD_SOCIAL_SVGS = {
+      instagram: {
+        label: "Instagram",
+        viewBox: "0 0 50 50",
+        paths: [
+          "M25 12c-3.53 0-3.973.015-5.36.078-1.384.063-2.329.283-3.156.604a6.372 6.372 0 0 0-2.302 1.5 6.372 6.372 0 0 0-1.5 2.303c-.321.826-.54 1.771-.604 3.155C12.015 21.027 12 21.47 12 25c0 3.53.015 3.973.078 5.36.063 1.384.283 2.329.604 3.155.333.855.777 1.58 1.5 2.303a6.372 6.372 0 0 0 2.302 1.5c.827.32 1.772.54 3.156.604 1.387.063 1.83.078 5.36.078 3.53 0 3.973-.015 5.36-.078 1.384-.063 2.329-.283 3.155-.604a6.371 6.371 0 0 0 2.303-1.5 6.372 6.372 0 0 0 1.5-2.303c.32-.826.54-1.771.604-3.155.063-1.387.078-1.83.078-5.36 0-3.53-.015-3.973-.078-5.36-.063-1.384-.283-2.329-.605-3.155a6.372 6.372 0 0 0-1.499-2.303 6.371 6.371 0 0 0-2.303-1.5c-.826-.32-1.771-.54-3.155-.604C28.973 12.015 28.53 12 25 12m0 2.342c3.471 0 3.882.014 5.253.076 1.267.058 1.956.27 2.414.448.607.236 1.04.517 1.495.972.455.455.736.888.972 1.495.178.458.39 1.146.448 2.414.062 1.37.076 1.782.076 5.253s-.014 3.882-.076 5.253c-.058 1.268-.27 1.956-.448 2.414a4.028 4.028 0 0 1-.972 1.495 4.027 4.027 0 0 1-1.495.972c-.458.178-1.147.39-2.414.448-1.37.062-1.782.076-5.253.076s-3.883-.014-5.253-.076c-1.268-.058-1.956-.27-2.414-.448a4.027 4.027 0 0 1-1.495-.972 4.03 4.03 0 0 1-.972-1.495c-.178-.458-.39-1.146-.448-2.414-.062-1.37-.076-1.782-.076-5.253s.014-3.882.076-5.253c.058-1.268.27-1.956.448-2.414.236-.607.517-1.04.972-1.495a4.028 4.028 0 0 1 1.495-.972c.458-.178 1.146-.39 2.414-.448 1.37-.062 1.782-.076 5.253-.076",
+          "M25 18a7 7 0 1 0 0 14 7 7 0 0 0 0-14m0 11.5a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9m8.7-11.4a1.6 1.6 0 1 1-3.2 0 1.6 1.6 0 0 1 3.2 0"
+        ]
+      },
+      bluesky: {
+        label: "Bluesky",
+        viewBox: "-235 -250 1070 1030",
+        paths: [
+          "M135.72 44.03C202.216 93.951 273.74 195.17 300 249.49c26.262-54.316 97.782-155.54 164.28-205.46C512.26 8.009 590-19.862 590 68.825c0 17.712-10.155 148.79-16.111 170.07-20.703 73.984-96.144 92.854-163.25 81.433 117.3 19.964 147.14 86.092 82.697 152.22-122.39 125.59-175.91-31.511-189.63-71.766-2.514-7.3797-3.6904-10.832-3.7077-7.8964-0.0174-2.9357-1.1937 0.51669-3.7077 7.8964-13.714 40.255-67.233 197.36-189.63 71.766-64.444-66.128-34.605-132.26 82.697-152.22-67.108 11.421-142.55-7.4491-163.25-81.433-5.9562-21.282-16.111-152.36-16.111-170.07 0-88.687 77.742-60.816 125.72-24.795z"
+        ]
+      },
+      mastodon: {
+        label: "Mastodon",
+        viewBox: "-32 -30 138 140",
+        paths: [
+          "M73.7014 17.4323C72.5616 9.05152 65.1774 2.4469 56.424 1.1671C54.9472 0.950843 49.3518 0.163818 36.3901 0.163818H36.2933C23.3281 0.163818 20.5465 0.950843 19.0697 1.1671C10.56 2.41145 2.78877 8.34604 0.903306 16.826C-0.00357854 21.0022 -0.100361 25.6322 0.068112 29.8793C0.308275 35.9699 0.354874 42.0498 0.91406 48.1156C1.30064 52.1448 1.97502 56.1419 2.93215 60.0769C4.72441 67.3445 11.9795 73.3925 19.0876 75.86C26.6979 78.4332 34.8821 78.8603 42.724 77.0937C43.5866 76.8952 44.4398 76.6647 45.2833 76.4024C47.1867 75.8033 49.4199 75.1332 51.0616 73.9562V67.8144C45.8976 68.9569 40.7491 69.5519 35.5836 69.5425C26.694 69.5425 24.3031 65.3699 23.6184 63.6327C23.0681 62.1314 22.7186 60.5654 22.5789 58.9744C27.7345 59.9796 32.799 60.5746 37.8813 60.5733C39.1036 60.5733 40.3223 60.5733 41.5447 60.5414C46.6562 60.3996 52.0437 60.1408 57.0728 59.1694C65.3638 57.5847 72.9128 52.8555 73.6799 40.8799C73.7086 40.4084 73.7803 35.9415 73.7803 35.4523C73.7839 33.7896 74.3216 23.6576 73.7014 17.4323ZM61.4925 47.3144H53.1514V27.107C53.1514 22.8528 51.3591 20.6832 47.7136 20.6832C43.7061 20.6832 41.6988 23.2499 41.6988 28.3194V39.3803H33.4078V28.3194C33.4078 23.2499 31.3969 20.6832 27.3894 20.6832C23.7654 20.6832 21.9552 22.8528 21.9516 27.107V47.3144H13.6176V26.4937C13.6176 22.2395 14.7157 18.8598 16.9118 16.3545C19.1772 13.8552 22.1488 12.5719 25.8373 12.5719C30.1064 12.5719 33.3325 14.1955 35.4832 17.4394L37.5587 20.8853L39.6377 17.4394C41.7884 14.1955 45.0145 12.5719 49.2765 12.5719C52.9614 12.5719 55.9329 13.8552 58.2055 16.3545C60.4017 18.8574 61.4997 22.2371 61.4997 26.4937L61.4925 47.3144Z"
+        ]
+      },
+      twitter: {
+        label: "Twitter / X",
+        viewBox: "0 0 50 50",
+        paths: [
+          "M39.2 16.8c-1.1.5-2.2.8-3.5 1 1.2-.8 2.2-1.9 2.7-3.3-1.2.7-2.5 1.2-3.8 1.5-1.1-1.2-2.7-1.9-4.4-1.9-3.3 0-6.1 2.7-6.1 6.1 0 .5.1.9.2 1.4-5-.2-9.5-2.7-12.5-6.3-.5.7-.8 1.7-.8 2.8 0 2.1 1.1 4 2.7 5-1 0-1.9-.3-2.7-.8v.1c0 2.9 2.1 5.4 4.9 5.9-.5.1-1 .2-1.6.2-.4 0-.8 0-1.1-.1.8 2.4 3 4.2 5.7 4.2-2.1 1.6-4.7 2.6-7.5 2.6-.5 0-1 0-1.4-.1 2.4 1.9 5.6 2.9 9 2.9 11.1 0 17.2-9.2 17.2-17.2V20c1.2-.9 2.2-1.9 3-3.2z"
+        ]
+      },
+      facebook: {
+        label: "Facebook",
+        viewBox: "0 0 50 50",
+        paths: [
+          "M26 20v-3c0-1.3.3-2 2.4-2H31v-5h-4c-5 0-7 3.3-7 7v3h-4v5h4v15h6V25h4.4l.6-5h-5z"
+        ]
+      },
+      youtube: {
+        label: "YouTube",
+        viewBox: "0 0 50 50",
+        paths: [
+          "M39.7 18.6s-.3-2.1-1.2-3c-1.1-1.2-2.4-1.2-3-1.3C31.3 14 25 14 25 14s-6.3 0-10.5.3c-.6.1-1.9.1-3 1.3-.9.9-1.2 3-1.2 3S10 21 10 23.4v2.2c0 2.4.3 4.9.3 4.9s.3 2.1 1.2 3c1.1 1.2 2.6 1.2 3.3 1.3 2.4.1 10.2.2 10.2.2s6.3 0 10.5-.3c.6-.1 1.9-.1 3-1.3.9-.9 1.2-3 1.2-3s.3-2.4.3-4.8v-2.2c0-2.4-.3-4.8-.3-4.8zm-17.8 9.8V20l8.1 4.2-8.1 4.2z"
+        ]
+      },
+      linkedin: {
+        label: "LinkedIn",
+        viewBox: "0 0 50 50",
+        paths: [
+          "M36.1 12H13.9c-1.1 0-1.9.8-1.9 1.9v22.2c0 1 .9 1.9 1.9 1.9h22.2c1.1 0 1.9-.8 1.9-1.9V13.9c0-1.1-.9-1.9-1.9-1.9zM20 34h-4V22h4v12zm-2-13.6c-1.3 0-2.4-1.1-2.4-2.4 0-1.3 1.1-2.4 2.4-2.4 1.3 0 2.4 1.1 2.4 2.4 0 1.3-1.1 2.4-2.4 2.4zM34 34h-4v-6c0-1.6-.4-3.2-2-3.2s-2 1.6-2 3.2v6h-4V22h4v1.4h.2c.5-1 1.8-1.8 3.3-1.8 3.7 0 4.5 2.4 4.5 5.4v7z"
+        ]
+      }
+    };
+
+    function createUbudSocialLink(plat, url, orgName) {
+      var spec = UBUD_SOCIAL_SVGS[plat];
+      if (!spec || !url) return null;
+      var a = document.createElement("a");
+      a.className = "ck-social-link";
+      a.href = url;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.title = orgName + " on " + spec.label;
+      a.setAttribute("aria-label", orgName + " on " + spec.label);
+      var ns = "http://www.w3.org/2000/svg";
+      var svg = document.createElementNS(ns, "svg");
+      svg.setAttribute("class", "ck-social-icon");
+      svg.setAttribute("viewBox", spec.viewBox);
+      svg.setAttribute("width", "17");
+      svg.setAttribute("height", "17");
+      svg.setAttribute("aria-hidden", "true");
+      for (var i = 0; i < spec.paths.length; i++) {
+        var p = document.createElementNS(ns, "path");
+        p.setAttribute("d", spec.paths[i]);
+        svg.appendChild(p);
+      }
+      a.appendChild(svg);
+      return a;
+    }
+
     function createExternalLinkIconSvg() {
       var ns = "http://www.w3.org/2000/svg";
       var svg = document.createElementNS(ns, "svg");
@@ -1632,7 +1720,8 @@
         titleWrap.appendChild(el("span", "ck-item__name", item.name));
       }
 
-      if (item.verified_tier === "http_200") {
+      var isVerifiedSeal = (item.verified_tier === "http_200" || item.verified_tier === "editorial");
+      if (isVerifiedSeal) {
         var verBadge = document.createElement("img");
         verBadge.className = "ck-verified";
         verBadge.src = root.getAttribute("data-verified-icon") || DEFAULT_VERIFIED_ICON;
@@ -1642,6 +1731,41 @@
         verBadge.title = "Verified";
         verBadge.decoding = "async";
         titleWrap.appendChild(verBadge);
+      } else if (IS_LOCAL_EDITORIAL && primaryHref) {
+        var edBtn = el("button", "ck-editorial-btn", "+ Verify");
+        edBtn.type = "button";
+        edBtn.title = "Copy TOML entry for data/verified_registry.toml";
+        edBtn.addEventListener("click", function () {
+          var todayIso = state.today || new Date().toISOString().slice(0, 10);
+          var toml = "\n[[verified]]\nid = \"" + String(item.id || "").replace(/"/g, "") +
+            "\"\nname = \"" + String(item.name || "").replace(/"/g, "\\\"") +
+            "\"\ncanonical_url = \"" + String(primaryHref).replace(/"/g, "") +
+            "\"\nverified_by = \"editorial\"\nverified_date = \"" + todayIso +
+            "\"\nstatus = \"active\"\nreason = \"Manually verified editorial listing.\"\n";
+          if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+            navigator.clipboard.writeText(toml).then(function () {
+              edBtn.textContent = "Copied TOML";
+              window.setTimeout(function () { edBtn.textContent = "+ Verify"; }, 1800);
+            }).catch(function () {
+              window.prompt("Copy into data/verified_registry.toml:", toml);
+            });
+          } else {
+            window.prompt("Copy into data/verified_registry.toml:", toml);
+          }
+        });
+        titleWrap.appendChild(edBtn);
+      }
+
+      if (Array.isArray(item.socials) && item.socials.length > 0) {
+        var socWrap = el("span", "ck-socials");
+        for (var si = 0; si < item.socials.length; si++) {
+          var sObj = item.socials[si];
+          var sLinkEl = createUbudSocialLink(String(sObj.platform || "").toLowerCase(), sObj.url, item.name);
+          if (sLinkEl) socWrap.appendChild(sLinkEl);
+        }
+        if (socWrap.childNodes.length > 0) {
+          titleWrap.appendChild(socWrap);
+        }
       }
       main.appendChild(titleWrap);
 
