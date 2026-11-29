@@ -21,22 +21,8 @@
   ];
   var WEEKDAY_SHORT = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
 
-  // Optional debug event ring buffer (enabled only with ?debug=1)
+  // Always-on event ring buffer (sessionStorage + shared BibelotagesAnalytics / GA4 bridge)
   function initAuditBuffer() {
-    var debugEnabled = false;
-    try {
-      debugEnabled = /[?&]debug=1(?:&|$)/.test(window.location.search || "");
-    } catch (e) {
-      debugEnabled = false;
-    }
-    if (!debugEnabled) {
-      return {
-        push: function () { return null; },
-        getAll: function () { return []; },
-        size: function () { return 0; },
-        clear: function () { }
-      };
-    }
     var buf = [];
     try {
       var raw = window.sessionStorage.getItem(AUDIT_STORAGE_KEY);
@@ -58,11 +44,42 @@
       }
     }
 
+    function forwardAnalytics(cleanType, detail) {
+      try {
+        var ba = window.BibelotagesAnalytics || window.__BIB_AUDIT__;
+        if (ba && typeof ba.track === "function") {
+          ba.track(cleanType, detail || null, "canuckos");
+          return;
+        }
+        if (typeof window.gtag === "function") {
+          var gaAction = cleanType.toLowerCase().replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 36) || "event";
+          var params = { bib_category: "canuckos" };
+          if (detail && typeof detail === "object" && !Array.isArray(detail)) {
+            var ks = Object.keys(detail);
+            for (var i = 0; i < ks.length; i++) {
+              var pk = String(ks[i]).toLowerCase().replace(/[^a-z0-9_]+/g, "_").slice(0, 40);
+              var v = detail[ks[i]];
+              if (!pk || /^(?:e?_?mail|phone|user_?name|token|secret)$/i.test(pk)) continue;
+              if (typeof v === "boolean" || (typeof v === "number" && isFinite(v))) {
+                params[pk] = v;
+              } else if (typeof v === "string") {
+                params[pk] = v.slice(0, 100);
+              }
+            }
+          }
+          window.gtag("event", "bib_" + gaAction, params);
+        }
+      } catch (e) {
+        // Fail-silent if offline or blocked
+      }
+    }
+
     var api = {
       push: function (type, detail) {
+        var cleanType = String(type || "event");
         var entry = {
           ts: new Date().toISOString(),
-          type: String(type || "event"),
+          type: cleanType,
           detail: detail || null
         };
         buf.push(entry);
@@ -70,6 +87,7 @@
           buf = buf.slice(buf.length - AUDIT_MAX_EVENTS);
         }
         persist();
+        forwardAnalytics(cleanType, detail || null);
         return entry;
       },
       getAll: function () {
@@ -80,9 +98,14 @@
       },
       clear: function () {
         buf = [];
-        persist();
+        try {
+          window.sessionStorage.removeItem(AUDIT_STORAGE_KEY);
+        } catch (e) {
+          persist();
+        }
       }
     };
+    window.__CANUCKOS_AUDIT__ = api;
     return api;
   }
 
@@ -1431,7 +1454,18 @@
       window.clearTimeout(searchDebounce);
       searchDebounce = window.setTimeout(function () {
         if (state.query.trim()) {
-          audit.push("search", { mode: mode, query: state.query.trim().slice(0, 80) });
+          var parts = getPartitionedItems();
+          var totalResults = parts.live.length + parts.past.length;
+          audit.push("search", {
+            mode: mode,
+            query: state.query.trim().slice(0, 80),
+            result_count: totalResults,
+            live_count: parts.live.length,
+            zero_results: totalResults === 0,
+            status_filter: state.statusFilter,
+            location_filter: state.locationFilter,
+            view_mode: state.viewMode
+          });
         }
       }, 400);
     });
