@@ -1,0 +1,2199 @@
+(function () {
+  "use strict";
+
+  var AUDIT_STORAGE_KEY = "bib_canuckos_audit_v1";
+  var AUDIT_MAX_EVENTS = 200;
+  var SUB_DISMISS_KEY = "bib_canuckos_sub_dismissed";
+  var DEFAULT_VERIFIED_ICON = (function () {
+    try {
+      var cur = document.currentScript;
+      if (cur && cur.src) {
+        return new URL("verified.png", cur.src).href;
+      }
+    } catch (e) {
+      // Fallback to relative path
+    }
+    return "verified.png";
+  })();
+  var MONTH_NAMES = [
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December"
+  ];
+  var WEEKDAY_SHORT = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+
+  // Lightweight client-side interaction ring buffer (sessionStorage, capped at 200 events)
+  function initAuditBuffer() {
+    if (window.__BIB_AUDIT__ && typeof window.__BIB_AUDIT__.push === "function") {
+      return window.__BIB_AUDIT__;
+    }
+    var buf = [];
+    try {
+      var raw = window.sessionStorage.getItem(AUDIT_STORAGE_KEY);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          buf = parsed.slice(-AUDIT_MAX_EVENTS);
+        }
+      }
+    } catch (e) {
+      buf = [];
+    }
+
+    function persist() {
+      try {
+        window.sessionStorage.setItem(AUDIT_STORAGE_KEY, JSON.stringify(buf));
+      } catch (e) {
+        // Ignore storage quota or private mode errors
+      }
+    }
+
+    var api = {
+      push: function (type, detail) {
+        var entry = {
+          ts: new Date().toISOString(),
+          type: String(type || "event"),
+          detail: detail || null
+        };
+        buf.push(entry);
+        if (buf.length > AUDIT_MAX_EVENTS) {
+          buf = buf.slice(buf.length - AUDIT_MAX_EVENTS);
+        }
+        persist();
+        return entry;
+      },
+      getAll: function () {
+        return buf.slice();
+      },
+      size: function () {
+        return buf.length;
+      },
+      clear: function () {
+        buf = [];
+        persist();
+      }
+    };
+    window.__BIB_AUDIT__ = api;
+    return api;
+  }
+
+  var audit = initAuditBuffer();
+
+  // Dual HTTP fetch + file:// JSONP loader
+  var pendingJsonp = Object.create(null);
+
+  window.__CANUCKOS_FEED_LOAD__ = function (key, payload) {
+    var entry = pendingJsonp[key];
+    if (entry) {
+      delete pendingJsonp[key];
+      entry.resolve(payload);
+    }
+  };
+
+  function joinBase(base, file) {
+    var clean = String(base || "data").replace(/\/+$/, "");
+    return clean ? (clean + "/" + file) : file;
+  }
+
+  function loadViaJsonp(base, key) {
+    return new Promise(function (resolve, reject) {
+      if (pendingJsonp[key]) {
+        pendingJsonp[key].callbacks.push(resolve);
+        return;
+      }
+      var timer = window.setTimeout(function () {
+        if (pendingJsonp[key]) {
+          delete pendingJsonp[key];
+          reject(new Error("Timed out loading " + key + ".js"));
+        }
+      }, 20000);
+
+      pendingJsonp[key] = {
+        callbacks: [resolve],
+        resolve: function (payload) {
+          window.clearTimeout(timer);
+          var cbs = this.callbacks;
+          for (var i = 0; i < cbs.length; i++) {
+            cbs[i](payload);
+          }
+        }
+      };
+
+      var script = document.createElement("script");
+      script.src = joinBase(base, key + ".js");
+      script.async = true;
+      script.onerror = function () {
+        window.clearTimeout(timer);
+        delete pendingJsonp[key];
+        reject(new Error("Failed to load " + script.src));
+      };
+      document.head.appendChild(script);
+    });
+  }
+
+  function loadFeedPayload(base, key) {
+    if (window.location.protocol === "file:") {
+      return loadViaJsonp(base, key);
+    }
+    return fetch(joinBase(base, key + ".json"), { cache: "no-store" })
+      .then(function (resp) {
+        if (!resp.ok) throw new Error("HTTP " + resp.status);
+        return resp.json();
+      })
+      .catch(function () {
+        return loadViaJsonp(base, key);
+      });
+  }
+
+  // Formatting and DOM helpers
+  function foldText(str) {
+    if (!str) return "";
+    return String(str)
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .trim();
+  }
+
+  function el(tag, className, text) {
+    var node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function createCalendarIconSvg() {
+    var NS = "http://www.w3.org/2000/svg";
+    var svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("class", "ck-ics-icon");
+    svg.setAttribute("width", "15");
+    svg.setAttribute("height", "15");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "1.8");
+    svg.setAttribute("stroke-linecap", "round");
+    svg.setAttribute("stroke-linejoin", "round");
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("focusable", "false");
+
+    var frame = document.createElementNS(NS, "rect");
+    frame.setAttribute("x", "4");
+    frame.setAttribute("y", "5");
+    frame.setAttribute("width", "16");
+    frame.setAttribute("height", "16");
+    frame.setAttribute("rx", "2");
+    svg.appendChild(frame);
+
+    var pinR = document.createElementNS(NS, "line");
+    pinR.setAttribute("x1", "16");
+    pinR.setAttribute("y1", "3");
+    pinR.setAttribute("x2", "16");
+    pinR.setAttribute("y2", "7");
+    svg.appendChild(pinR);
+
+    var pinL = document.createElementNS(NS, "line");
+    pinL.setAttribute("x1", "8");
+    pinL.setAttribute("y1", "3");
+    pinL.setAttribute("x2", "8");
+    pinL.setAttribute("y2", "7");
+    svg.appendChild(pinL);
+
+    var bar = document.createElementNS(NS, "line");
+    bar.setAttribute("x1", "4");
+    bar.setAttribute("y1", "11");
+    bar.setAttribute("x2", "20");
+    bar.setAttribute("y2", "11");
+    svg.appendChild(bar);
+
+    var dayBox = document.createElementNS(NS, "rect");
+    dayBox.setAttribute("x", "8");
+    dayBox.setAttribute("y", "15");
+    dayBox.setAttribute("width", "2");
+    dayBox.setAttribute("height", "2");
+    svg.appendChild(dayBox);
+
+    return svg;
+  }
+
+  function parseIsoDate(isoStr) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(isoStr || "").trim());
+    if (!m) return null;
+    var y = Number(m[1]);
+    var mo = Number(m[2]) - 1;
+    var d = Number(m[3]);
+    var dt = new Date(Date.UTC(y, mo, d));
+    if (isNaN(dt.getTime()) || dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo || dt.getUTCDate() !== d) {
+      return null;
+    }
+    return { year: y, month: mo, day: d, utcMs: dt.getTime() };
+  }
+
+  function formatIsoDate(y, m0, d) {
+    return String(y) + "-" + String(m0 + 1).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+  }
+
+  function formatHumanDate(isoStr) {
+    var p = parseIsoDate(isoStr);
+    if (!p) return String(isoStr || "");
+    return MONTH_NAMES[p.month] + " " + p.day + ", " + p.year;
+  }
+
+  function expandItemDates(item, mode) {
+    var s = parseIsoDate(item.start_date);
+    var e = parseIsoDate(item.end_date);
+    if (!s && !e) return [];
+    if (!s) s = e;
+    if (!e) e = s;
+    if (e.utcMs < s.utcMs) {
+      var tmp = s;
+      s = e;
+      e = tmp;
+    }
+    var spanDays = Math.round((e.utcMs - s.utcMs) / 86400000);
+    var out = [];
+    if (mode === "submissions" && spanDays > 7) {
+      out.push(formatIsoDate(e.year, e.month, e.day));
+      return out;
+    }
+    if (spanDays <= 14) {
+      var cur = new Date(s.utcMs);
+      for (var i = 0; i <= spanDays; i++) {
+        out.push(formatIsoDate(cur.getUTCFullYear(), cur.getUTCMonth(), cur.getUTCDate()));
+        cur.setUTCDate(cur.getUTCDate() + 1);
+      }
+      return out;
+    }
+    var sIso = formatIsoDate(s.year, s.month, s.day);
+    var eIso = formatIsoDate(e.year, e.month, e.day);
+    out.push(sIso);
+    if (eIso !== sIso) out.push(eIso);
+    return out;
+  }
+
+  function formatTorontoTimestamp(isoStr, fallbackDate) {
+    if (isoStr) {
+      var dt = new Date(isoStr);
+      if (!isNaN(dt.getTime())) {
+        try {
+          var fmt = new Intl.DateTimeFormat("en-CA", {
+            timeZone: "America/Toronto",
+            year: "numeric",
+            month: "short",
+            day: "numeric",
+            hour: "numeric",
+            minute: "2-digit",
+            timeZoneName: "short"
+          });
+          var formatted = fmt.format(dt)
+            .replace(/\ba\.m\./gi, "AM")
+            .replace(/\bp\.m\./gi, "PM")
+            .replace(/\b([A-Z][a-z]{2})\./g, "$1");
+          return "Updated " + formatted;
+        } catch (e) {
+          // Fall back to ISO date string below
+        }
+      }
+    }
+    return fallbackDate ? ("Updated " + fallbackDate) : "";
+  }
+
+  function sanitizeFilename(name) {
+    var s = foldText(name || "listing").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+    return (s || "bibelotages-listing").slice(0, 60);
+  }
+
+  function triggerBlobDownload(content, mimeType, filename) {
+    var blob = new Blob([content], { type: mimeType });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.setTimeout(function () {
+      URL.revokeObjectURL(url);
+    }, 1000);
+  }
+
+  // RFC 4180 CSV export
+  function csvCell(val) {
+    var s = String(val === undefined || val === null ? "" : val);
+    if (/[",\r\n]/.test(s)) {
+      return "\"" + s.replace(/"/g, "\"\"") + "\"";
+    }
+    return s;
+  }
+
+  function buildCsvExport(items) {
+    var headers = [
+      "Name",
+      "Location",
+      "Province",
+      "Status",
+      "Dates or Deadline",
+      "Fee or Cost",
+      "Pay or Volunteer",
+      "Format",
+      "Verified",
+      "Primary URL",
+      "Main URL",
+      "Notes"
+    ];
+    var lines = [headers.map(csvCell).join(",")];
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      var primaryUrl = it.call_url || it.main_url || it.masthead_url || "";
+      var row = [
+        it.name || "",
+        it.location || "",
+        it.province || "",
+        it.status_badge || "",
+        it.dates || "",
+        it.fee || "",
+        it.pay || "",
+        it.format || "",
+        it.verified_note || "",
+        primaryUrl,
+        it.main_url || "",
+        it.notes || ""
+      ];
+      lines.push(row.map(csvCell).join(","));
+    }
+    return lines.join("\r\n") + "\r\n";
+  }
+
+  function buildMarkdownExport(modeTitle, updatedLabel, items) {
+    var lines = ["# Bibelotages " + modeTitle];
+    if (updatedLabel) {
+      lines.push("", updatedLabel);
+    }
+    lines.push("", "Exported listings: " + items.length, "");
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      var href = it.call_url || it.main_url || it.masthead_url || "";
+      var titlePart = href ? ("[" + (it.name || "Listing") + "](" + href + ")") : (it.name || "Listing");
+      var metaParts = [];
+      if (it.location) metaParts.push(it.location);
+      if (it.dates) metaParts.push(it.dates);
+      if (it.status_badge) metaParts.push(it.status_badge);
+      if (it.verified_tier === "http_200") metaParts.push("Verified");
+      var line = "- **" + titlePart + "**";
+      if (metaParts.length > 0) {
+        line += " - " + metaParts.join(", ");
+      }
+      lines.push(line);
+      if (it.notes) {
+        lines.push("  " + it.notes);
+      }
+    }
+    return lines.join("\n") + "\n";
+  }
+
+  // ICS calendar export
+  function addDaysIso(isoDate, days) {
+    var parts = String(isoDate || "").split("-");
+    if (parts.length !== 3) return "";
+    var dt = new Date(Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2])));
+    if (isNaN(dt.getTime())) return "";
+    dt.setUTCDate(dt.getUTCDate() + days);
+    var y = dt.getUTCFullYear();
+    var m = String(dt.getUTCMonth() + 1).padStart(2, "0");
+    var d = String(dt.getUTCDate()).padStart(2, "0");
+    return String(y) + m + d;
+  }
+
+  function icsEscape(str) {
+    return String(str || "")
+      .replace(/\\/g, "\\\\")
+      .replace(/;/g, "\\;")
+      .replace(/,/g, "\\,")
+      .replace(/\r?\n/g, "\\n");
+  }
+
+  function buildIcsText(item) {
+    var startIso = item.start_date || item.end_date || "";
+    var endIso = item.end_date || startIso;
+    if (!startIso) return "";
+    var dtStart = startIso.replace(/-/g, "");
+    var dtEnd = addDaysIso(endIso, 1) || dtStart;
+    var stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
+    var uid = sanitizeFilename(item.id || item.name) + "@bibelotages.com";
+    var url = item.call_url || item.main_url || "https://bibelotages.com/";
+    var descParts = [];
+    if (item.dates) descParts.push("Dates: " + item.dates);
+    if (item.fee) descParts.push("Cost: " + item.fee);
+    if (item.notes) descParts.push(item.notes);
+    descParts.push("Source: " + url);
+
+    var lines = [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//Bibelotages//Canuckos Directory//EN",
+      "CALSCALE:GREGORIAN",
+      "METHOD:PUBLISH",
+      "BEGIN:VEVENT",
+      "UID:" + icsEscape(uid),
+      "DTSTAMP:" + stamp,
+      "DTSTART;VALUE=DATE:" + dtStart,
+      "DTEND;VALUE=DATE:" + dtEnd,
+      "SUMMARY:" + icsEscape(item.name || "Literary Event"),
+      "LOCATION:" + icsEscape(item.location || "Canada"),
+      "URL:" + icsEscape(url),
+      "DESCRIPTION:" + icsEscape(descParts.join("\n")),
+      "END:VEVENT",
+      "END:VCALENDAR"
+    ];
+    return lines.join("\r\n") + "\r\n";
+  }
+
+  function downloadIcs(item) {
+    var text = buildIcsText(item);
+    if (!text) return false;
+    triggerBlobDownload(text, "text/calendar;charset=utf-8", sanitizeFilename(item.name) + ".ics");
+    return true;
+  }
+
+  // Ghost member email auto-fill helper (shared across mounted cards)
+  var ghostMemberState = {
+    checked: false,
+    isMember: false,
+    email: "",
+    promise: null
+  };
+
+  function detectGhostMember() {
+    if (ghostMemberState.checked) {
+      return Promise.resolve(ghostMemberState);
+    }
+    if (ghostMemberState.promise) {
+      return ghostMemberState.promise;
+    }
+    try {
+      var saved = window.localStorage.getItem("bib_canuckos_reader_email") || "";
+      if (saved) ghostMemberState.email = saved;
+    } catch (e) {
+      // Ignore storage error
+    }
+    if (window.location.protocol !== "http:" && window.location.protocol !== "https:") {
+      ghostMemberState.checked = true;
+      return Promise.resolve(ghostMemberState);
+    }
+    ghostMemberState.promise = fetch("/members/api/member/", { credentials: "same-origin" })
+      .then(function (r) {
+        if (!r.ok || r.status === 204) return null;
+        return r.json();
+      })
+      .then(function (data) {
+        if (data && data.email) {
+          ghostMemberState.isMember = true;
+          ghostMemberState.email = String(data.email).trim();
+        }
+        ghostMemberState.checked = true;
+        return ghostMemberState;
+      })
+      .catch(function () {
+        ghostMemberState.checked = true;
+        return ghostMemberState;
+      });
+    return ghostMemberState.promise;
+  }
+
+  var MODE_CONFIG = {
+    submissions: {
+      feedKey: "submissions",
+      title: "Submissions",
+      nounPlural: "calls",
+      chunked: false,
+      openLabel: "Open Now",
+      ongoingLabel: "Rolling or Seasonal",
+      pastLabel: "Past and Closed",
+      searchPlaceholder: "Search magazines, presses, genres, or cities",
+      showPaysWriters: true,
+      showSubmittable: true,
+      showFormat: false,
+      showRecurring: false,
+      showIcs: false,
+      showLineage: false
+    },
+    events: {
+      feedKey: "events_manifest",
+      title: "Events",
+      nounPlural: "events",
+      chunked: true,
+      openLabel: "Upcoming",
+      ongoingLabel: "Annual or Ongoing",
+      pastLabel: "Past and Closed",
+      searchPlaceholder: "Search launches, festivals, readings, or cities",
+      showPaysWriters: false,
+      showSubmittable: false,
+      showFormat: true,
+      showRecurring: true,
+      showIcs: true,
+      showLineage: false
+    },
+    workshops: {
+      feedKey: "workshops",
+      title: "Workshops and Courses",
+      nounPlural: "workshops",
+      chunked: false,
+      openLabel: "Registration Open",
+      ongoingLabel: "Seasonal or Check Site",
+      pastLabel: "Past and Closed",
+      searchPlaceholder: "Search workshops, courses, hosts, or cities",
+      showPaysWriters: false,
+      showSubmittable: false,
+      showFormat: true,
+      showRecurring: true,
+      showIcs: true,
+      showLineage: false
+    },
+    "book-fairs": {
+      feedKey: "book_fairs",
+      title: "Book Fairs",
+      nounPlural: "book fairs",
+      chunked: false,
+      openLabel: "Upcoming",
+      ongoingLabel: "Annual or Ongoing",
+      pastLabel: "Past and Closed",
+      searchPlaceholder: "Search book fairs, zine expos, cities, or archive years",
+      showPaysWriters: false,
+      showSubmittable: false,
+      showFormat: true,
+      showRecurring: true,
+      showIcs: true,
+      showLineage: true
+    },
+    grants: {
+      feedKey: "grants",
+      title: "Grants and Residencies",
+      nounPlural: "portals",
+      chunked: false,
+      activeLabel: "All Portals",
+      openLabel: "Deadlines Posted",
+      ongoingLabel: "Check Site",
+      pastLabel: "Past and Closed",
+      searchPlaceholder: "Search arts councils, residencies, provinces, or cities",
+      showPaysWriters: false,
+      showSubmittable: false,
+      showFormat: false,
+      showRecurring: false,
+      showIcs: false,
+      showLineage: false,
+      showGrantFilters: true,
+      showCalendar: false
+    }
+  };
+
+  function mountCanuckosCard(root) {
+    var modeRaw = String(root.getAttribute("data-canuckos-mode") || "submissions").toLowerCase().trim();
+    var mode = MODE_CONFIG[modeRaw] ? modeRaw : "submissions";
+    var cfg = MODE_CONFIG[mode];
+    var feedBase = root.getAttribute("data-feed-base") || "data";
+
+    var state = {
+      mode: mode,
+      feedBase: feedBase,
+      items: [],
+      facets: null,
+      generatedUtc: "",
+      today: "",
+      totalExpected: 0,
+      chunksLoaded: 0,
+      chunksTotal: 0,
+      loadingMoreChunks: false,
+      viewMode: "list",
+      query: "",
+      statusFilter: "active",
+      feeFreeOnly: false,
+      paysWritersOnly: false,
+      submittableOnly: false,
+      recurringOnly: false,
+      lineageOnly: false,
+      grantCategory: "",
+      grantScopeGroup: "",
+      formatFilter: "",
+      locationFilter: "",
+      sortBy: "default",
+      drawerMode: "",
+      pastItemsCache: [],
+      pastRendered: false,
+      userToggledPast: false,
+      visibleExportItems: [],
+      calYear: null,
+      calMonth: null,
+      calDay: null,
+      userPickedCalYear: false,
+      undatedItemsCache: [],
+      undatedRendered: false
+    };
+
+    root.classList.add("ck-root");
+    root.innerHTML = "";
+
+    // 1. Prominent Exitable Email Newsletter Strip (top of widget)
+    var subDismissed = false;
+    try {
+      subDismissed = window.sessionStorage.getItem(SUB_DISMISS_KEY) === "1";
+    } catch (e) {
+      subDismissed = false;
+    }
+
+    var newsletterStrip = el("div", "ck-newsletter-strip");
+    if (subDismissed) {
+      newsletterStrip.hidden = true;
+    }
+    var newsletterText = el("p", "ck-newsletter-strip__text");
+    newsletterText.appendChild(document.createTextNode("Sign up for my weekly submissions and events digest, "));
+    newsletterText.appendChild(el("em", "", "Canuckos"));
+    newsletterStrip.appendChild(newsletterText);
+
+    var newsletterActions = el("div", "ck-newsletter-strip__actions");
+    var newsletterCta = el("a", "ck-btn ck-btn--primary ck-btn--compact ck-newsletter-strip__cta", "Subscribe by email");
+    newsletterCta.href = "#/portal/signup";
+    var newsletterClose = el("button", "ck-newsletter-strip__close", "\u00d7");
+    newsletterClose.type = "button";
+    newsletterClose.setAttribute("aria-label", "Dismiss newsletter banner");
+    newsletterClose.title = "Dismiss";
+    newsletterClose.addEventListener("click", function () {
+      newsletterStrip.hidden = true;
+      try {
+        window.sessionStorage.setItem(SUB_DISMISS_KEY, "1");
+      } catch (e) { }
+      audit.push("newsletter_dismiss", { mode: mode });
+    });
+    newsletterActions.appendChild(newsletterCta);
+    newsletterActions.appendChild(newsletterClose);
+    newsletterStrip.appendChild(newsletterActions);
+    root.appendChild(newsletterStrip);
+
+    // 2. Compact Top Utility Row (List | Cards | Calendar, + Add, Report a problem, Exports)
+    var utilityRow = el("div", "ck-utility-row");
+    var utilityLeft = el("div", "ck-utility-group");
+    var utilityRight = el("div", "ck-utility-group");
+
+    // Segmented List | Cards | Calendar view switcher (List active by default)
+    var viewSwitch = el("div", "ck-view-switch");
+    viewSwitch.setAttribute("role", "group");
+    viewSwitch.setAttribute("aria-label", "View layout");
+    var btnViewList = el("button", "ck-view-btn", "List");
+    btnViewList.type = "button";
+    btnViewList.setAttribute("aria-pressed", "true");
+    var btnViewCards = el("button", "ck-view-btn", "Cards");
+    btnViewCards.type = "button";
+    btnViewCards.setAttribute("aria-pressed", "false");
+    var btnViewCalendar = el("button", "ck-view-btn", "Calendar");
+    btnViewCalendar.type = "button";
+    btnViewCalendar.setAttribute("aria-pressed", "false");
+    viewSwitch.appendChild(btnViewList);
+    viewSwitch.appendChild(btnViewCards);
+    if (cfg.showCalendar !== false) {
+      viewSwitch.appendChild(btnViewCalendar);
+    }
+    utilityLeft.appendChild(viewSwitch);
+
+    var btnAdd = el("button", "ck-btn ck-btn--compact", "+ Add a listing");
+    btnAdd.type = "button";
+    btnAdd.setAttribute("aria-expanded", "false");
+    var btnReport = el("button", "ck-btn ck-btn--compact", "Report a problem");
+    btnReport.type = "button";
+    btnReport.setAttribute("aria-expanded", "false");
+    utilityLeft.appendChild(btnAdd);
+    utilityLeft.appendChild(btnReport);
+
+    var btnExportCsv = el("button", "ck-btn ck-btn--compact", "Export CSV");
+    btnExportCsv.type = "button";
+    var btnExportMd = el("button", "ck-btn ck-btn--compact", "Export Markdown");
+    btnExportMd.type = "button";
+    var btnPrint = el("button", "ck-btn ck-btn--compact", "Print / Save PDF");
+    btnPrint.type = "button";
+    utilityRight.appendChild(btnExportCsv);
+    utilityRight.appendChild(btnExportMd);
+    utilityRight.appendChild(btnPrint);
+
+    utilityRow.appendChild(utilityLeft);
+    utilityRow.appendChild(utilityRight);
+    root.appendChild(utilityRow);
+
+    // 3. Collapsible Top Add / Report Drawer (directly beneath top utility bar)
+    var drawerEl = el("section", "ck-drawer");
+    drawerEl.hidden = true;
+    drawerEl.setAttribute("aria-live", "polite");
+
+    var drawerHead = el("div", "ck-drawer__head");
+    var drawerTitleWrap = el("div");
+    var drawerTitle = el("h2", "ck-drawer__title", "Add a listing");
+    drawerTitle.tabIndex = -1;
+    var drawerSub = el("p", "ck-drawer__sub", "Suggest a Canadian literary listing or flag an outdated link.");
+    drawerTitleWrap.appendChild(drawerTitle);
+    drawerTitleWrap.appendChild(drawerSub);
+    var drawerCloseBtn = el("button", "ck-btn ck-btn--compact", "Close");
+    drawerCloseBtn.type = "button";
+    drawerHead.appendChild(drawerTitleWrap);
+    drawerHead.appendChild(drawerCloseBtn);
+    drawerEl.appendChild(drawerHead);
+
+    var drawerForm = el("form");
+    drawerForm.noValidate = true;
+    var drawerGrid = el("div", "ck-drawer__grid");
+
+    function makeDrawerField(labelTxt, type, name, placeholder, fullWidth) {
+      var wrap = el("div", fullWidth ? "ck-field ck-drawer__full" : "ck-field");
+      var fid = "ck-dr-" + mode + "-" + name + "-" + Math.floor(Math.random() * 100000);
+      var lbl = el("label", "ck-label", labelTxt);
+      lbl.setAttribute("for", fid);
+      var inp = type === "textarea" ? el("textarea", "ck-textarea") : el("input", "ck-input");
+      if (type !== "textarea") inp.type = type;
+      inp.id = fid;
+      inp.name = name;
+      inp.placeholder = placeholder || "";
+      wrap.appendChild(lbl);
+      wrap.appendChild(inp);
+      drawerGrid.appendChild(wrap);
+      return inp;
+    }
+
+    var drName = makeDrawerField("Listing name (required)", "text", "name", "Magazine, event, workshop, or fair name", false);
+    var drUrl = makeDrawerField("Official URL (required)", "url", "url", "https://...", false);
+    var drLoc = makeDrawerField("City or province", "text", "location", "e.g. Montreal, QC or Online", false);
+    var drEmail = makeDrawerField("Your email (optional)", "email", "email", "For follow-up if needed", false);
+    var drNotes = makeDrawerField("Details, dates, or issue description", "textarea", "notes", "Share current dates, fee or pay details, or what needs correction", true);
+
+    drawerForm.appendChild(drawerGrid);
+
+    var drawerBtns = el("div", "ck-drawer__actions");
+    var drSubmitBtn = el("button", "ck-btn ck-btn--primary ck-btn--compact", "Prepare submission");
+    drSubmitBtn.type = "submit";
+    var drCopyBtn = el("button", "ck-btn ck-btn--compact", "Copy summary");
+    drCopyBtn.type = "button";
+    drCopyBtn.hidden = true;
+    drawerBtns.appendChild(drSubmitBtn);
+    drawerBtns.appendChild(drCopyBtn);
+    drawerForm.appendChild(drawerBtns);
+
+    var drStatus = el("p", "ck-drawer__status", "");
+    drawerForm.appendChild(drStatus);
+    drawerEl.appendChild(drawerForm);
+    root.appendChild(drawerEl);
+
+    var lastPreparedText = "";
+
+    function syncDrawerButtons() {
+      var open = !drawerEl.hidden;
+      btnAdd.setAttribute("aria-expanded", open && state.drawerMode === "add" ? "true" : "false");
+      btnReport.setAttribute("aria-expanded", open && state.drawerMode === "report" ? "true" : "false");
+    }
+
+    function closeDrawer() {
+      drawerEl.hidden = true;
+      state.drawerMode = "";
+      syncDrawerButtons();
+    }
+
+    function toggleDrawer(kind) {
+      if (!drawerEl.hidden && state.drawerMode === kind) {
+        closeDrawer();
+        return;
+      }
+      state.drawerMode = kind;
+      drawerEl.hidden = false;
+      drStatus.textContent = "";
+      drCopyBtn.hidden = true;
+      lastPreparedText = "";
+
+      if (kind === "report") {
+        drawerTitle.textContent = "Report a problem";
+        drawerSub.textContent = "Flag a broken link, closed reading window, or date correction.";
+        drSubmitBtn.textContent = "Prepare correction";
+      } else {
+        drawerTitle.textContent = "Add a listing";
+        drawerSub.textContent = "Suggest a Canadian literary magazine, event, workshop, or book fair.";
+        drSubmitBtn.textContent = "Prepare submission";
+      }
+
+      detectGhostMember().then(function (m) {
+        if (m.email && !drEmail.value) {
+          drEmail.value = m.email;
+        }
+      });
+
+      syncDrawerButtons();
+      drawerTitle.focus();
+      audit.push("drawer_open", { mode: mode, kind: kind });
+    }
+
+    btnAdd.addEventListener("click", function () { toggleDrawer("add"); });
+    btnReport.addEventListener("click", function () { toggleDrawer("report"); });
+    drawerCloseBtn.addEventListener("click", closeDrawer);
+
+    drawerForm.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var nm = drName.value.trim();
+      var u = drUrl.value.trim();
+      if (!nm || !u) {
+        drStatus.textContent = "Please include both a listing name and an official URL.";
+        return;
+      }
+      var mail = drEmail.value.trim();
+      if (mail) {
+        try { window.localStorage.setItem("bib_canuckos_reader_email", mail); } catch (err) { }
+      }
+      var payload = {
+        action: state.drawerMode || "add",
+        directory: mode,
+        name: nm,
+        url: u,
+        location: drLoc.value.trim(),
+        email: mail,
+        notes: drNotes.value.trim(),
+        submitted_utc: new Date().toISOString()
+      };
+      lastPreparedText = JSON.stringify(payload, null, 2);
+      try {
+        var key = "bib_canuckos_drafts_v1";
+        var prev = JSON.parse(window.sessionStorage.getItem(key) || "[]");
+        if (!Array.isArray(prev)) prev = [];
+        prev.push(payload);
+        window.sessionStorage.setItem(key, JSON.stringify(prev.slice(-25)));
+      } catch (err) { }
+
+      drStatus.textContent = "Draft saved locally in this session. Copy the summary below to send to the editors.";
+      drCopyBtn.hidden = false;
+      audit.push("drawer_submit", { mode: mode, action: payload.action, name: nm });
+    });
+
+    drCopyBtn.addEventListener("click", function () {
+      if (!lastPreparedText) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(lastPreparedText).then(function () {
+          drStatus.textContent = "Copied draft summary to clipboard.";
+        }).catch(function () {
+          drStatus.textContent = "Clipboard copy was blocked by the browser.";
+        });
+      } else {
+        drStatus.textContent = "Clipboard API unavailable in this browser context.";
+      }
+    });
+
+    // 4. Search and Filter Toolbar
+    var toolbar = el("div", "ck-toolbar");
+    var controlsGrid = el("div", "ck-controls-grid");
+
+    var searchField = el("div", "ck-field");
+    var searchId = "ck-search-" + mode + "-" + Math.floor(Math.random() * 100000);
+    var searchLabel = el("label", "ck-label", "Search");
+    searchLabel.setAttribute("for", searchId);
+    var searchInput = el("input", "ck-input");
+    searchInput.type = "search";
+    searchInput.id = searchId;
+    searchInput.placeholder = cfg.searchPlaceholder;
+    searchInput.autocomplete = "off";
+    searchField.appendChild(searchLabel);
+    searchField.appendChild(searchInput);
+    controlsGrid.appendChild(searchField);
+
+    var locField = el("div", "ck-field");
+    var locId = "ck-loc-" + mode + "-" + Math.floor(Math.random() * 100000);
+    var locLabel = el("label", "ck-label", "City or Province");
+    locLabel.setAttribute("for", locId);
+    var locSelect = el("select", "ck-select");
+    locSelect.id = locId;
+    locSelect.appendChild(new Option("All of Canada", ""));
+    locField.appendChild(locLabel);
+    locField.appendChild(locSelect);
+    controlsGrid.appendChild(locField);
+
+    var formatSelect = null;
+    if (cfg.showFormat) {
+      var fmtField = el("div", "ck-field");
+      var fmtId = "ck-fmt-" + mode + "-" + Math.floor(Math.random() * 100000);
+      var fmtLabel = el("label", "ck-label", "Format");
+      fmtLabel.setAttribute("for", fmtId);
+      formatSelect = el("select", "ck-select");
+      formatSelect.id = fmtId;
+      formatSelect.appendChild(new Option("All formats", ""));
+      formatSelect.appendChild(new Option("In-Person", "in-person"));
+      formatSelect.appendChild(new Option("Online", "online"));
+      formatSelect.appendChild(new Option("Hybrid", "hybrid"));
+      fmtField.appendChild(fmtLabel);
+      fmtField.appendChild(formatSelect);
+      controlsGrid.appendChild(fmtField);
+    }
+
+    var sortField = el("div", "ck-field");
+    var sortId = "ck-sort-" + mode + "-" + Math.floor(Math.random() * 100000);
+    var sortLabel = el("label", "ck-label", "Sort");
+    sortLabel.setAttribute("for", sortId);
+    var sortSelect = el("select", "ck-select");
+    sortSelect.id = sortId;
+    sortSelect.appendChild(new Option("Upcoming or Soonest", "default"));
+    sortSelect.appendChild(new Option("Name A to Z", "name_asc"));
+    sortSelect.appendChild(new Option("Name Z to A", "name_desc"));
+    sortSelect.appendChild(new Option("Location A to Z", "loc_asc"));
+    sortSelect.appendChild(new Option("Recently Verified", "verified_desc"));
+    sortField.appendChild(sortLabel);
+    sortField.appendChild(sortSelect);
+    controlsGrid.appendChild(sortField);
+
+    toolbar.appendChild(controlsGrid);
+
+    // Facet filter pills (zero-count pills auto-hidden)
+    var pillsRow = el("div", "ck-pills-row");
+    pillsRow.setAttribute("role", "group");
+    pillsRow.setAttribute("aria-label", "Directory quick filters");
+
+    var statusButtons = {};
+    var statusSpecs = [
+      { key: "active", label: cfg.activeLabel || "Open and Ongoing" },
+      { key: "open", label: cfg.openLabel },
+      { key: "ongoing", label: cfg.ongoingLabel },
+      { key: "past", label: cfg.pastLabel }
+    ];
+    for (var sIdx = 0; sIdx < statusSpecs.length; sIdx++) {
+      (function (spec) {
+        var btn = el("button", "ck-pill");
+        btn.type = "button";
+        btn.setAttribute("aria-pressed", spec.key === "active" ? "true" : "false");
+        btn.appendChild(el("span", "", spec.label));
+        var cnt = el("span", "ck-pill__count", "");
+        btn.appendChild(cnt);
+        btn.addEventListener("click", function () {
+          state.statusFilter = spec.key;
+          state.userToggledPast = false;
+          syncPills();
+          renderList();
+          audit.push("filter_change", { mode: mode, facet: "status", value: spec.key });
+        });
+        statusButtons[spec.key] = { btn: btn, countEl: cnt };
+        pillsRow.appendChild(btn);
+      })(statusSpecs[sIdx]);
+    }
+
+    var pillsDivider = el("span", "ck-pills-divider");
+    pillsRow.appendChild(pillsDivider);
+
+    var toggleButtons = {};
+    function addTogglePill(key, label, getter, setter) {
+      var btn = el("button", "ck-pill");
+      btn.type = "button";
+      btn.setAttribute("aria-pressed", "false");
+      btn.appendChild(el("span", "", label));
+      var cnt = el("span", "ck-pill__count", "");
+      btn.appendChild(cnt);
+      btn.addEventListener("click", function () {
+        var next = !getter();
+        setter(next);
+        state.userToggledPast = false;
+        syncPills();
+        renderList();
+        audit.push("filter_change", { mode: mode, facet: key, value: next });
+      });
+      toggleButtons[key] = { btn: btn, countEl: cnt, getter: getter };
+      pillsRow.appendChild(btn);
+    }
+
+    addTogglePill("fee_free", "Fee-Free", function () { return state.feeFreeOnly; }, function (v) { state.feeFreeOnly = v; });
+
+    if (cfg.showPaysWriters) {
+      addTogglePill("pays_writers", "Pays Writers", function () { return state.paysWritersOnly; }, function (v) { state.paysWritersOnly = v; });
+    }
+    if (cfg.showSubmittable) {
+      addTogglePill("submittable", "Submittable", function () { return state.submittableOnly; }, function (v) { state.submittableOnly = v; });
+    }
+    if (cfg.showFormat) {
+      addTogglePill("online_quick", "Online", function () { return state.formatFilter === "online"; }, function (v) {
+        state.formatFilter = v ? "online" : "";
+        if (formatSelect) formatSelect.value = state.formatFilter;
+      });
+      addTogglePill("inperson_quick", "In-Person", function () { return state.formatFilter === "in-person"; }, function (v) {
+        state.formatFilter = v ? "in-person" : "";
+        if (formatSelect) formatSelect.value = state.formatFilter;
+      });
+    }
+    if (cfg.showRecurring) {
+      addTogglePill("recurring", "Recurring Series", function () { return state.recurringOnly; }, function (v) { state.recurringOnly = v; });
+    }
+    if (cfg.showLineage) {
+      addTogglePill("lineage", "With Past Dates", function () { return state.lineageOnly; }, function (v) { state.lineageOnly = v; });
+    }
+    if (cfg.showGrantFilters) {
+      addTogglePill("grant_only", "Grants", function () { return state.grantCategory === "grant"; }, function (v) { state.grantCategory = v ? "grant" : ""; });
+      addTogglePill("residency_only", "Residencies", function () { return state.grantCategory === "residency"; }, function (v) { state.grantCategory = v ? "residency" : ""; });
+      addTogglePill("scope_federal", "Federal and National", function () { return state.grantScopeGroup === "federal"; }, function (v) { state.grantScopeGroup = v ? "federal" : ""; });
+      addTogglePill("scope_provincial", "Provincial and Territorial", function () { return state.grantScopeGroup === "provincial"; }, function (v) { state.grantScopeGroup = v ? "provincial" : ""; });
+      addTogglePill("scope_municipal", "Municipal", function () { return state.grantScopeGroup === "municipal"; }, function (v) { state.grantScopeGroup = v ? "municipal" : ""; });
+      addTogglePill("scope_wir", "Writer-in-Residence", function () { return state.grantScopeGroup === "wir"; }, function (v) { state.grantScopeGroup = v ? "wir" : ""; });
+    }
+
+    var resetBtn = el("button", "ck-btn ck-btn--compact", "Reset");
+    resetBtn.type = "button";
+    resetBtn.addEventListener("click", function () {
+      state.query = "";
+      state.statusFilter = "active";
+      state.feeFreeOnly = false;
+      state.paysWritersOnly = false;
+      state.submittableOnly = false;
+      state.recurringOnly = false;
+      state.lineageOnly = false;
+      state.grantCategory = "";
+      state.grantScopeGroup = "";
+      state.formatFilter = "";
+      state.locationFilter = "";
+      state.sortBy = "default";
+      state.userToggledPast = false;
+      state.calMonth = null;
+      state.calDay = null;
+      searchInput.value = "";
+      locSelect.value = "";
+      if (formatSelect) formatSelect.value = "";
+      sortSelect.value = "default";
+      syncPills();
+      renderList();
+      audit.push("filter_change", { mode: mode, facet: "reset" });
+    });
+    pillsRow.appendChild(resetBtn);
+    toolbar.appendChild(pillsRow);
+    root.appendChild(toolbar);
+
+    // 5. Summary and Timestamp Bar
+    var summaryBar = el("div", "ck-summary-bar");
+    var summaryCount = el("span", "ck-summary-count", "Loading directory...");
+    var summaryMeta = el("span", "ck-summary-meta", "");
+    summaryBar.appendChild(summaryCount);
+    summaryBar.appendChild(summaryMeta);
+    root.appendChild(summaryBar);
+
+    // 6. Calendar 12-Month View Container (shown when viewMode === "calendar")
+    var calendarEl = el("section", "ck-calendar-view");
+    calendarEl.hidden = true;
+    calendarEl.setAttribute("aria-label", "Yearly calendar view");
+    root.appendChild(calendarEl);
+
+    // 7. Primary Live List + Empty State + Collapsed Past Fold
+    var listEl = el("ol", "ck-list ck-list--list");
+    root.appendChild(listEl);
+
+    var emptyEl = el("div", "ck-empty", "No directory listings match the current filters.");
+    emptyEl.hidden = true;
+    root.appendChild(emptyEl);
+
+    var pastFold = el("details", "ck-past-fold");
+    pastFold.hidden = true;
+    var pastSummary = el("summary", "ck-past-fold__summary", "Past and closed listings (0)");
+    var pastBody = el("div", "ck-past-fold__body");
+    var pastListEl = el("ol", "ck-list ck-list--list");
+    pastBody.appendChild(pastListEl);
+    pastFold.appendChild(pastSummary);
+    pastFold.appendChild(pastBody);
+    root.appendChild(pastFold);
+
+    pastFold.addEventListener("toggle", function () {
+      if (pastFold.open && !state.pastRendered && state.pastItemsCache.length > 0) {
+        populateListNode(pastListEl, state.pastItemsCache);
+        state.pastRendered = true;
+      }
+      state.userToggledPast = true;
+    });
+
+    var footerNote = el("p", "ck-footer-note", "All listings link directly to organizer websites.");
+    root.appendChild(footerNote);
+
+    // View mode switching (List | Cards | Calendar)
+    function applyViewMode(nextMode) {
+      var prevMode = state.viewMode;
+      if (nextMode === "cards") {
+        state.viewMode = "cards";
+      } else if (nextMode === "calendar") {
+        state.viewMode = "calendar";
+      } else {
+        state.viewMode = "list";
+      }
+      btnViewList.setAttribute("aria-pressed", state.viewMode === "list" ? "true" : "false");
+      btnViewCards.setAttribute("aria-pressed", state.viewMode === "cards" ? "true" : "false");
+      btnViewCalendar.setAttribute("aria-pressed", state.viewMode === "calendar" ? "true" : "false");
+
+      if (state.viewMode !== "calendar") {
+        var cls = state.viewMode === "cards" ? "ck-list ck-list--cards" : "ck-list ck-list--list";
+        listEl.className = cls;
+        pastListEl.className = cls;
+      }
+
+      if (prevMode !== state.viewMode && (prevMode === "calendar" || state.viewMode === "calendar")) {
+        renderList();
+      }
+      audit.push("view_mode", { mode: mode, viewMode: state.viewMode });
+    }
+
+    btnViewList.addEventListener("click", function () { applyViewMode("list"); });
+    btnViewCards.addEventListener("click", function () { applyViewMode("cards"); });
+    btnViewCalendar.addEventListener("click", function () { applyViewMode("calendar"); });
+
+    // Export actions
+    btnExportCsv.addEventListener("click", function () {
+      var rowsToExport = state.visibleExportItems;
+      var csv = buildCsvExport(rowsToExport);
+      var stamp = state.today || new Date().toISOString().slice(0, 10);
+      triggerBlobDownload(csv, "text/csv;charset=utf-8", "bibelotages-" + mode + "-" + stamp + ".csv");
+      audit.push("export_csv", { mode: mode, count: rowsToExport.length });
+    });
+
+    btnExportMd.addEventListener("click", function () {
+      var rowsToExport = state.visibleExportItems;
+      var updatedLabel = formatTorontoTimestamp(state.generatedUtc, state.today);
+      var md = buildMarkdownExport(cfg.title, updatedLabel, rowsToExport);
+      var stamp = state.today || new Date().toISOString().slice(0, 10);
+      triggerBlobDownload(md, "text/markdown;charset=utf-8", "bibelotages-" + mode + "-" + stamp + ".md");
+      audit.push("export_md", { mode: mode, count: rowsToExport.length });
+    });
+
+    btnPrint.addEventListener("click", function () {
+      audit.push("print", { mode: mode });
+      window.print();
+    });
+
+    // Input wiring
+    var searchDebounce = 0;
+    searchInput.addEventListener("input", function () {
+      state.query = searchInput.value || "";
+      state.userToggledPast = false;
+      renderList();
+      window.clearTimeout(searchDebounce);
+      searchDebounce = window.setTimeout(function () {
+        if (state.query.trim()) {
+          audit.push("search", { mode: mode, query: state.query.trim().slice(0, 80) });
+        }
+      }, 400);
+    });
+
+    locSelect.addEventListener("change", function () {
+      state.locationFilter = locSelect.value || "";
+      state.userToggledPast = false;
+      renderList();
+      audit.push("filter_change", { mode: mode, facet: "location", value: state.locationFilter });
+    });
+
+    if (formatSelect) {
+      formatSelect.addEventListener("change", function () {
+        state.formatFilter = formatSelect.value || "";
+        state.userToggledPast = false;
+        syncPills();
+        renderList();
+        audit.push("filter_change", { mode: mode, facet: "format", value: state.formatFilter });
+      });
+    }
+
+    sortSelect.addEventListener("change", function () {
+      state.sortBy = sortSelect.value || "default";
+      renderList();
+      audit.push("sort_change", { mode: mode, sort: state.sortBy });
+    });
+
+    function syncPills() {
+      var sKeys = Object.keys(statusButtons);
+      for (var i = 0; i < sKeys.length; i++) {
+        var sk = sKeys[i];
+        statusButtons[sk].btn.setAttribute("aria-pressed", state.statusFilter === sk ? "true" : "false");
+      }
+      var tKeys = Object.keys(toggleButtons);
+      for (var j = 0; j < tKeys.length; j++) {
+        var tk = tKeys[j];
+        toggleButtons[tk].btn.setAttribute("aria-pressed", toggleButtons[tk].getter() ? "true" : "false");
+      }
+    }
+
+    function populateLocationSelect(facets) {
+      if (!facets) return;
+      var current = locSelect.value;
+      locSelect.innerHTML = "";
+      locSelect.appendChild(new Option("All of Canada", ""));
+
+      if (Array.isArray(facets.provinces) && facets.provinces.length > 0) {
+        var provGroup = document.createElement("optgroup");
+        provGroup.label = "Provinces and Regions";
+        for (var i = 0; i < facets.provinces.length; i++) {
+          var p = facets.provinces[i];
+          provGroup.appendChild(new Option(p, "prov:" + p));
+        }
+        locSelect.appendChild(provGroup);
+      }
+      if (Array.isArray(facets.cities) && facets.cities.length > 0) {
+        var cityGroup = document.createElement("optgroup");
+        cityGroup.label = "Cities";
+        for (var j = 0; j < facets.cities.length; j++) {
+          var c = facets.cities[j];
+          cityGroup.appendChild(new Option(c, "city:" + c));
+        }
+        locSelect.appendChild(cityGroup);
+      }
+      locSelect.value = current;
+    }
+
+    function setPillCount(entry, countNum, alwaysShow) {
+      if (!entry) return;
+      var n = Number(countNum || 0);
+      entry.countEl.textContent = "(" + n + ")";
+      entry.btn.hidden = (!alwaysShow && n <= 0);
+    }
+
+    function createExternalLinkIconSvg() {
+      var ns = "http://www.w3.org/2000/svg";
+      var svg = document.createElementNS(ns, "svg");
+      svg.setAttribute("class", "ck-ext-icon");
+      svg.setAttribute("width", "11");
+      svg.setAttribute("height", "11");
+      svg.setAttribute("viewBox", "0 0 24 24");
+      svg.setAttribute("fill", "none");
+      svg.setAttribute("stroke", "currentColor");
+      svg.setAttribute("stroke-width", "2.1");
+      svg.setAttribute("stroke-linecap", "round");
+      svg.setAttribute("stroke-linejoin", "round");
+      svg.setAttribute("aria-hidden", "true");
+      var p1 = document.createElementNS(ns, "path");
+      p1.setAttribute("d", "M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6");
+      var p2 = document.createElementNS(ns, "polyline");
+      p2.setAttribute("points", "15 3 21 3 21 9");
+      var p3 = document.createElementNS(ns, "line");
+      p3.setAttribute("x1", "10");
+      p3.setAttribute("y1", "14");
+      p3.setAttribute("x2", "21");
+      p3.setAttribute("y2", "3");
+      svg.appendChild(p1);
+      svg.appendChild(p2);
+      svg.appendChild(p3);
+      return svg;
+    }
+
+    function parseHistoryRecordTimestamp(rec) {
+      if (!rec) return null;
+      var txt = String(rec.dates_or_season || "");
+      var iso = txt.match(/(\d{4})-(\d{2})-(\d{2})/);
+      if (iso) {
+        return Date.UTC(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]));
+      }
+      var yr = Number(rec.year || 0);
+      if (!yr) {
+        var ym = txt.match(/\b(19|20)\d{2}\b/);
+        if (ym) yr = Number(ym[0]);
+      }
+      if (!yr) return null;
+      var monMap = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
+      var mm = txt.toLowerCase().match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s*(\d{1,2})?/);
+      if (mm) {
+        return Date.UTC(yr, monMap[mm[1]], mm[2] ? Number(mm[2]) : 15);
+      }
+      return Date.UTC(yr, 5, 15);
+    }
+
+    function hasAtLeastMonthBetweenEditions(history) {
+      if (!Array.isArray(history) || history.length < 2) return false;
+      var timestamps = [];
+      var years = Object.create(null);
+      var yearCount = 0;
+      for (var hi = 0; hi < history.length; hi++) {
+        var yVal = Number(history[hi].year || 0);
+        if (yVal && !years[yVal]) {
+          years[yVal] = true;
+          yearCount++;
+        }
+        var ts = parseHistoryRecordTimestamp(history[hi]);
+        if (ts !== null) timestamps.push(ts);
+      }
+      if (timestamps.length >= 2) {
+        var minTs = Math.min.apply(null, timestamps);
+        var maxTs = Math.max.apply(null, timestamps);
+        return (maxTs - minTs) >= (28 * 86400 * 1000);
+      }
+      return yearCount >= 2;
+    }
+
+    function updateFacetCounts() {
+      var counts = (state.facets && state.facets.counts) ? state.facets.counts : null;
+      if (!counts) return;
+
+      var openN = Number(counts.open || 0);
+      var ongoingN = Number(counts.ongoing || 0);
+      var pastN = Number(counts.past || 0);
+      var liveN = openN + ongoingN;
+
+      setPillCount(statusButtons.active, liveN, true);
+      setPillCount(statusButtons.open, openN, false);
+      setPillCount(statusButtons.ongoing, (openN === 0 && ongoingN === liveN) ? 0 : ongoingN, false);
+      setPillCount(statusButtons.past, pastN, false);
+
+      var pastDatesEligible = 0;
+      var grantN = 0, residencyN = 0, fedN = 0, provN = 0, muniN = 0, wirN = 0;
+      for (var pi = 0; pi < state.items.length; pi++) {
+        var pit = state.items[pi];
+        if (hasAtLeastMonthBetweenEditions(pit.history)) pastDatesEligible++;
+        if (pit.category === "grant") grantN++;
+        if (pit.category === "residency") residencyN++;
+        var sc = String(pit.scope || "").toLowerCase();
+        if (sc === "federal" || sc === "national") fedN++;
+        else if (sc === "provincial" || sc === "territorial") provN++;
+        else if (sc === "municipal") muniN++;
+        else if (sc === "writer-in-residence") wirN++;
+      }
+
+      setPillCount(toggleButtons.fee_free, counts.fee_free, false);
+      setPillCount(toggleButtons.pays_writers, counts.pays_writers, false);
+      setPillCount(toggleButtons.submittable, counts.submittable, false);
+      setPillCount(toggleButtons.online_quick, counts.online, false);
+      setPillCount(toggleButtons.inperson_quick, counts.in_person, false);
+      setPillCount(toggleButtons.recurring, counts.recurring, false);
+      setPillCount(toggleButtons.lineage, pastDatesEligible, false);
+      setPillCount(toggleButtons.grant_only, grantN, false);
+      setPillCount(toggleButtons.residency_only, residencyN, false);
+      setPillCount(toggleButtons.scope_federal, fedN, false);
+      setPillCount(toggleButtons.scope_provincial, provN, false);
+      setPillCount(toggleButtons.scope_municipal, muniN, false);
+      setPillCount(toggleButtons.scope_wir, wirN, false);
+
+      var anyToggleVisible = false;
+      var tKeys = Object.keys(toggleButtons);
+      for (var i = 0; i < tKeys.length; i++) {
+        if (!toggleButtons[tKeys[i]].btn.hidden) {
+          anyToggleVisible = true;
+          break;
+        }
+      }
+      pillsDivider.hidden = !anyToggleVisible;
+    }
+
+    function indexItemSearchText(item) {
+      if (item._hay !== undefined) return item._hay;
+      var parts = [
+        item.name,
+        item.location,
+        item.city,
+        item.province,
+        item.platform,
+        item.dates,
+        item.fee,
+        item.pay,
+        item.notes,
+        item.status_badge,
+        item.category,
+        item.scope
+      ];
+      if (Array.isArray(item.history) && item.history.length > 0) {
+        for (var i = 0; i < item.history.length; i++) {
+          parts.push(String(item.history[i].year || ""));
+        }
+      }
+      item._hay = foldText(parts.join(" "));
+      return item._hay;
+    }
+
+    function hasActiveUserFilters() {
+      return Boolean(
+        (state.query && state.query.trim()) ||
+        state.feeFreeOnly ||
+        state.paysWritersOnly ||
+        state.submittableOnly ||
+        state.recurringOnly ||
+        state.lineageOnly ||
+        state.grantCategory ||
+        state.grantScopeGroup ||
+        state.formatFilter ||
+        state.locationFilter
+      );
+    }
+
+    function sortItems(arr) {
+      if (state.sortBy === "default") return arr;
+      return arr.slice().sort(function (a, b) {
+        if (state.sortBy === "name_asc") {
+          return String(a.name || "").localeCompare(String(b.name || ""));
+        }
+        if (state.sortBy === "name_desc") {
+          return String(b.name || "").localeCompare(String(a.name || ""));
+        }
+        if (state.sortBy === "loc_asc") {
+          var lc = String(a.location || "").localeCompare(String(b.location || ""));
+          return lc !== 0 ? lc : String(a.name || "").localeCompare(String(b.name || ""));
+        }
+        if (state.sortBy === "verified_desc") {
+          var ta = a.verified_tier === "http_200" ? 2 : (a.verified_tier === "recent" ? 1 : 0);
+          var tb = b.verified_tier === "http_200" ? 2 : (b.verified_tier === "recent" ? 1 : 0);
+          if (ta !== tb) return tb - ta;
+          var vc = String(b.last_verified || "").localeCompare(String(a.last_verified || ""));
+          return vc !== 0 ? vc : String(a.name || "").localeCompare(String(b.name || ""));
+        }
+        return 0;
+      });
+    }
+
+    function getPartitionedItems() {
+      var qFold = foldText(state.query);
+      var tokens = qFold ? qFold.split(/\s+/).filter(Boolean) : [];
+      var live = [];
+      var past = [];
+
+      for (var i = 0; i < state.items.length; i++) {
+        var it = state.items[i];
+        if (state.feeFreeOnly && !it.fee_free) continue;
+        if (state.paysWritersOnly && !it.pays_writers) continue;
+        if (state.submittableOnly && !it.is_submittable) continue;
+        if (state.recurringOnly && !it.recurring) continue;
+        if (state.lineageOnly && !hasAtLeastMonthBetweenEditions(it.history)) continue;
+        if (state.grantCategory && it.category !== state.grantCategory) continue;
+        if (state.grantScopeGroup) {
+          var scLow = String(it.scope || "").toLowerCase();
+          if (state.grantScopeGroup === "federal" && scLow !== "federal" && scLow !== "national") continue;
+          if (state.grantScopeGroup === "provincial" && scLow !== "provincial" && scLow !== "territorial") continue;
+          if (state.grantScopeGroup === "municipal" && scLow !== "municipal") continue;
+          if (state.grantScopeGroup === "wir" && scLow !== "writer-in-residence") continue;
+        }
+        if (state.formatFilter && it.format !== state.formatFilter) continue;
+
+        if (state.locationFilter) {
+          if (state.locationFilter.indexOf("prov:") === 0) {
+            if (it.province !== state.locationFilter.slice(5)) continue;
+          } else if (state.locationFilter.indexOf("city:") === 0) {
+            if (it.city !== state.locationFilter.slice(5)) continue;
+          }
+        }
+
+        if (tokens.length > 0) {
+          var hay = indexItemSearchText(it);
+          var ok = true;
+          for (var t = 0; t < tokens.length; t++) {
+            if (hay.indexOf(tokens[t]) === -1) {
+              ok = false;
+              break;
+            }
+          }
+          if (!ok) continue;
+        }
+
+        if (it.status_group === "past" || it.is_past) {
+          past.push(it);
+        } else {
+          if (state.statusFilter === "open" && it.status_group !== "open") continue;
+          if (state.statusFilter === "ongoing" && it.status_group !== "ongoing") continue;
+          live.push(it);
+        }
+      }
+
+      return {
+        live: sortItems(live),
+        past: sortItems(past)
+      };
+    }
+
+    function renderItemRow(item) {
+      var li = el("li", item.is_past ? "ck-item is-past" : "ck-item");
+      var head = el("div", "ck-item__head");
+      var main = el("div", "ck-item__main");
+
+      // Title + monochrome HTTP 200 verified badge
+      var titleWrap = el("div", "ck-item__title-wrap");
+      var primaryHref = item.call_url || item.main_url || item.masthead_url || "";
+      if (primaryHref) {
+        var nameLink = el("a", "ck-item__name", item.name);
+        nameLink.href = primaryHref;
+        nameLink.target = "_blank";
+        nameLink.rel = "noopener noreferrer";
+        nameLink.addEventListener("click", function () {
+          audit.push("outbound_click", { mode: mode, id: item.id, name: item.name });
+        });
+        titleWrap.appendChild(nameLink);
+      } else {
+        titleWrap.appendChild(el("span", "ck-item__name", item.name));
+      }
+
+      if (item.verified_tier === "http_200") {
+        var verBadge = document.createElement("img");
+        verBadge.className = "ck-verified";
+        verBadge.src = root.getAttribute("data-verified-icon") || DEFAULT_VERIFIED_ICON;
+        verBadge.width = 18;
+        verBadge.height = 18;
+        verBadge.alt = "Verified";
+        verBadge.title = "Verified";
+        verBadge.decoding = "async";
+        titleWrap.appendChild(verBadge);
+      }
+      main.appendChild(titleWrap);
+
+      // Compact metadata: Location, Dates, secondary links
+      var meta = el("div", "ck-item__meta");
+      if (item.location) {
+        meta.appendChild(el("span", "ck-item__location", item.location));
+      }
+      var dateText = item.dates || (item.status_badge && String(item.status_badge).trim().toLowerCase() !== "check site" ? item.status_badge : "");
+      if (dateText) {
+        meta.appendChild(el("span", "ck-item__dates", dateText));
+      }
+      if (item.fee && !item.fee_free) {
+        meta.appendChild(el("span", "", "Cost: " + item.fee));
+      }
+      if (item.main_url && item.main_url !== primaryHref) {
+        var mLink = el("a", "ck-item__extlink", "Main site");
+        mLink.href = item.main_url;
+        mLink.target = "_blank";
+        mLink.rel = "noopener noreferrer";
+        meta.appendChild(mLink);
+      }
+      if (item.is_submittable && item.submittable_url && item.submittable_url !== primaryHref) {
+        var sLink = el("a", "ck-item__extlink", "Submittable");
+        sLink.href = item.submittable_url;
+        sLink.target = "_blank";
+        sLink.rel = "noopener noreferrer";
+        meta.appendChild(sLink);
+      }
+      main.appendChild(meta);
+      head.appendChild(main);
+
+      // Right-hand facet tags, calendar (.ics) icon, Past dates toggle, and status / Check site pill rightmost
+      var right = el("div", "ck-item__right");
+      if (item.fee_free) right.appendChild(el("span", "ck-badge", "Fee-free"));
+      if (item.pays_writers) right.appendChild(el("span", "ck-badge", "Pays writers"));
+      if (cfg.showGrantFilters && item.scope) {
+        right.appendChild(el("span", "ck-badge", item.scope));
+      }
+      if (cfg.showFormat && item.format) {
+        var fmtTxt = item.format === "in-person" ? "In-person" : (item.format === "hybrid" ? "Hybrid" : "Online");
+        right.appendChild(el("span", "ck-badge", fmtTxt));
+      }
+
+      if (cfg.showIcs && (item.start_date || item.end_date)) {
+        var icsBtn = el("button", "ck-inline-action ck-ics-btn");
+        icsBtn.type = "button";
+        icsBtn.title = "Add to calendar (.ics)";
+        icsBtn.setAttribute("aria-label", "Add " + item.name + " to calendar (.ics)");
+        icsBtn.appendChild(createCalendarIconSvg());
+        icsBtn.addEventListener("click", function () {
+          downloadIcs(item);
+          audit.push("ics_download", { mode: mode, id: item.id, name: item.name, date: item.start_date });
+        });
+        right.appendChild(icsBtn);
+      }
+
+      var lineagePanel = null;
+      if (cfg.showLineage && hasAtLeastMonthBetweenEditions(item.history)) {
+        var spanLabel = item.first_year && item.latest_year && item.first_year !== item.latest_year
+          ? ("Past dates (" + item.first_year + "-" + item.latest_year + ")")
+          : (item.first_year ? ("Past dates (" + item.first_year + ")") : "Past dates");
+        var linBtn = el("button", "ck-lineage-toggle", spanLabel);
+        linBtn.type = "button";
+        linBtn.setAttribute("aria-expanded", "false");
+
+        lineagePanel = el("div", "ck-lineage-panel");
+        lineagePanel.hidden = true;
+        lineagePanel.appendChild(el("p", "ck-lineage-head", "Past dates"));
+        var linList = el("ul", "ck-lineage-list");
+        for (var h = 0; h < item.history.length; h++) {
+          var rec = item.history[h];
+          var hLi = el("li", "ck-lineage-entry");
+          hLi.appendChild(el("span", "ck-lineage-year", String(rec.year || "")));
+          hLi.appendChild(el("span", "ck-lineage-dates", rec.dates_or_season || rec.status || "Past edition"));
+          if (rec.archive_url) {
+            var aLink = el("a", "ck-lineage-link", "Archive");
+            aLink.href = rec.archive_url;
+            aLink.target = "_blank";
+            aLink.rel = "noopener noreferrer";
+            hLi.appendChild(aLink);
+          }
+          linList.appendChild(hLi);
+        }
+        lineagePanel.appendChild(linList);
+
+        linBtn.addEventListener("click", function () {
+          var willOpen = lineagePanel.hidden;
+          lineagePanel.hidden = !willOpen;
+          linBtn.setAttribute("aria-expanded", willOpen ? "true" : "false");
+          audit.push("lineage_toggle", { mode: mode, id: item.id, open: willOpen });
+        });
+        right.appendChild(linBtn);
+      }
+
+      if (item.status_badge) {
+        var isCheckSite = String(item.status_badge).trim().toLowerCase() === "check site";
+        var checkSiteHref = item.call_url || item.main_url || "";
+        if (isCheckSite && checkSiteHref) {
+          var csLink = el("a", "ck-pill ck-pill--ongoing ck-pill--link");
+          csLink.href = checkSiteHref;
+          csLink.target = "_blank";
+          csLink.rel = "noopener noreferrer";
+          csLink.title = "Open " + item.name + " website";
+          csLink.appendChild(document.createTextNode(item.status_badge));
+          csLink.appendChild(createExternalLinkIconSvg());
+          csLink.addEventListener("click", function () {
+            audit.push("outbound_click", { mode: mode, id: item.id, name: item.name, source: "check_site_badge" });
+          });
+          right.appendChild(csLink);
+        } else {
+          var bCls = "ck-badge";
+          if (item.status_badge === "Deadline soon" || item.status_badge === "This week" || item.status_badge === "Starts soon") {
+            bCls += " ck-badge--urgent";
+          } else if (item.status_group === "open") {
+            bCls += " ck-badge--open";
+          } else if (item.is_past) {
+            bCls += " ck-badge--past";
+          }
+          right.appendChild(el("span", bCls, item.status_badge));
+        }
+      }
+
+      head.appendChild(right);
+      li.appendChild(head);
+
+      if (item.notes) {
+        var noteEl = el("p", "ck-item__note", item.notes);
+        noteEl.title = item.notes;
+        li.appendChild(noteEl);
+      }
+      if (lineagePanel) {
+        li.appendChild(lineagePanel);
+      }
+      return li;
+    }
+
+    function populateListNode(targetOl, items) {
+      targetOl.innerHTML = "";
+      var frag = document.createDocumentFragment();
+      for (var i = 0; i < items.length; i++) {
+        frag.appendChild(renderItemRow(items[i]));
+      }
+      targetOl.appendChild(frag);
+    }
+
+    function compareChrono(a, b) {
+      var da = String(a.start_date || a.end_date || "9999-12-31");
+      var db = String(b.start_date || b.end_date || "9999-12-31");
+      if (da !== db) return da < db ? -1 : 1;
+      var ea = String(a.end_date || da);
+      var eb = String(b.end_date || db);
+      if (ea !== eb) return ea < eb ? -1 : 1;
+      return String(a.name || "").localeCompare(String(b.name || ""));
+    }
+
+    function renderCalendarView(parts) {
+      listEl.hidden = true;
+      emptyEl.hidden = true;
+      pastFold.hidden = true;
+      pastFold.open = false;
+      calendarEl.hidden = false;
+      calendarEl.innerHTML = "";
+
+      // Combine live and past matching items so full years (e.g., 2026 and 2025) populate cleanly
+      var pool;
+      if (state.statusFilter === "past") {
+        pool = parts.past.slice();
+      } else if (state.statusFilter === "open" || state.statusFilter === "ongoing") {
+        pool = parts.live.slice();
+      } else {
+        pool = parts.live.concat(parts.past);
+      }
+
+      var yearItemSets = Object.create(null);
+      var yearItemLists = Object.create(null);
+      var undatedItems = [];
+
+      for (var i = 0; i < pool.length; i++) {
+        var it = pool[i];
+        var dates = expandItemDates(it, mode);
+        if (dates.length === 0) {
+          undatedItems.push(it);
+          continue;
+        }
+        var touchedYears = Object.create(null);
+        for (var dIdx = 0; dIdx < dates.length; dIdx++) {
+          var yr = Number(dates[dIdx].slice(0, 4));
+          if (!touchedYears[yr]) {
+            touchedYears[yr] = true;
+            if (!yearItemSets[yr]) {
+              yearItemSets[yr] = Object.create(null);
+              yearItemLists[yr] = [];
+            }
+            if (!yearItemSets[yr][it.id]) {
+              yearItemSets[yr][it.id] = true;
+              yearItemLists[yr].push({ item: it, dates: dates });
+            }
+          }
+        }
+      }
+
+      var availableYears = Object.keys(yearItemLists).map(Number).sort(function (a, b) { return a - b; });
+      var todayParsed = parseIsoDate(state.today);
+      var defaultYear = todayParsed ? todayParsed.year : new Date().getFullYear();
+
+      if (state.calYear === null || (!state.userPickedCalYear && availableYears.length > 0 && availableYears.indexOf(state.calYear) === -1)) {
+        if (availableYears.indexOf(defaultYear) !== -1) {
+          state.calYear = defaultYear;
+        } else if (availableYears.length > 0) {
+          state.calYear = availableYears[availableYears.length - 1];
+        } else {
+          state.calYear = defaultYear;
+        }
+      }
+
+      var activeYear = state.calYear;
+      var yearEntries = yearItemLists[activeYear] || [];
+
+      // Index items by ISO day and by month (0..11) for the active year
+      var byDay = Object.create(null);
+      var byMonthSets = [];
+      var byMonthItems = [];
+      for (var m0 = 0; m0 < 12; m0++) {
+        byMonthSets.push(Object.create(null));
+        byMonthItems.push([]);
+      }
+      var yearItems = [];
+
+      for (var eIdx = 0; eIdx < yearEntries.length; eIdx++) {
+        var entry = yearEntries[eIdx];
+        var item = entry.item;
+        yearItems.push(item);
+        for (var k = 0; k < entry.dates.length; k++) {
+          var iso = entry.dates[k];
+          if (Number(iso.slice(0, 4)) !== activeYear) continue;
+          if (!byDay[iso]) byDay[iso] = [];
+          byDay[iso].push(item);
+          var moIdx = Number(iso.slice(5, 7)) - 1;
+          if (moIdx >= 0 && moIdx < 12 && !byMonthSets[moIdx][item.id]) {
+            byMonthSets[moIdx][item.id] = true;
+            byMonthItems[moIdx].push(item);
+          }
+        }
+      }
+
+      // If selected day belongs to a different year, clear it
+      if (state.calDay && Number(state.calDay.slice(0, 4)) !== activeYear) {
+        state.calDay = null;
+      }
+
+      // 1. Year Header Bar
+      var headerBar = el("div", "ck-cal-header");
+      var navGroup = el("div", "ck-cal-nav");
+
+      var prevBtn = el("button", "ck-btn ck-btn--compact", "< " + (activeYear - 1));
+      prevBtn.type = "button";
+      prevBtn.setAttribute("aria-label", "Previous year " + (activeYear - 1));
+      prevBtn.addEventListener("click", function () {
+        state.calYear = activeYear - 1;
+        state.calMonth = null;
+        state.calDay = null;
+        state.userPickedCalYear = true;
+        renderList();
+        audit.push("calendar_year", { mode: mode, year: state.calYear });
+      });
+
+      var yearTitle = el("h2", "ck-cal-year-title", String(activeYear));
+
+      var nextBtn = el("button", "ck-btn ck-btn--compact", (activeYear + 1) + " >");
+      nextBtn.type = "button";
+      nextBtn.setAttribute("aria-label", "Next year " + (activeYear + 1));
+      nextBtn.addEventListener("click", function () {
+        state.calYear = activeYear + 1;
+        state.calMonth = null;
+        state.calDay = null;
+        state.userPickedCalYear = true;
+        renderList();
+        audit.push("calendar_year", { mode: mode, year: state.calYear });
+      });
+
+      navGroup.appendChild(prevBtn);
+      navGroup.appendChild(yearTitle);
+      navGroup.appendChild(nextBtn);
+      headerBar.appendChild(navGroup);
+
+      if (availableYears.length > 0) {
+        var yearsBar = el("div", "ck-cal-years");
+        yearsBar.setAttribute("role", "group");
+        yearsBar.setAttribute("aria-label", "Years with dated listings");
+        for (var yIdx = 0; yIdx < availableYears.length; yIdx++) {
+          (function (yrVal) {
+            var yCount = yearItemLists[yrVal].length;
+            var yBtn = el("button", "ck-cal-year-btn", yrVal + " (" + yCount + ")");
+            yBtn.type = "button";
+            yBtn.setAttribute("aria-pressed", yrVal === activeYear ? "true" : "false");
+            yBtn.addEventListener("click", function () {
+              state.calYear = yrVal;
+              state.calMonth = null;
+              state.calDay = null;
+              state.userPickedCalYear = true;
+              renderList();
+              audit.push("calendar_year", { mode: mode, year: yrVal });
+            });
+            yearsBar.appendChild(yBtn);
+          })(availableYears[yIdx]);
+        }
+        headerBar.appendChild(yearsBar);
+      }
+
+      if (state.calMonth !== null || state.calDay !== null) {
+        var rightHdr = el("div", "ck-cal-header__right");
+        var clearDateBtn = el("button", "ck-btn ck-btn--compact", "Clear date filter (All " + activeYear + ")");
+        clearDateBtn.type = "button";
+        clearDateBtn.addEventListener("click", function () {
+          state.calMonth = null;
+          state.calDay = null;
+          renderList();
+          audit.push("calendar_clear", { mode: mode, year: activeYear });
+        });
+        rightHdr.appendChild(clearDateBtn);
+        headerBar.appendChild(rightHdr);
+      }
+
+      calendarEl.appendChild(headerBar);
+
+      // 2. Stylized 12-Month Mini-Calendar Grid
+      var gridEl = el("div", "ck-cal-grid");
+      var todayIso = state.today || "";
+
+      for (var mo = 0; mo < 12; mo++) {
+        (function (monthIdx) {
+          var monthCount = byMonthItems[monthIdx].length;
+          var isMonthSelected = (state.calMonth === monthIdx && state.calDay === null);
+          var card = el("div", isMonthSelected ? "ck-cal-month is-selected" : "ck-cal-month");
+
+          var mHead = el("div", "ck-cal-month__head");
+          var mBtn = el("button", "ck-cal-month__title");
+          mBtn.type = "button";
+          mBtn.setAttribute("aria-pressed", isMonthSelected ? "true" : "false");
+          mBtn.appendChild(el("span", "", MONTH_NAMES[monthIdx]));
+          if (monthCount > 0) {
+            mBtn.appendChild(el("span", "ck-cal-month__count", String(monthCount)));
+          }
+          mBtn.title = monthCount > 0
+            ? ("Filter to " + MONTH_NAMES[monthIdx] + " " + activeYear + " (" + monthCount + ")")
+            : ("Show " + MONTH_NAMES[monthIdx] + " " + activeYear);
+          mBtn.addEventListener("click", function () {
+            if (state.calMonth === monthIdx && state.calDay === null) {
+              state.calMonth = null;
+            } else {
+              state.calMonth = monthIdx;
+              state.calDay = null;
+            }
+            renderList();
+            audit.push("calendar_month", { mode: mode, year: activeYear, month: state.calMonth });
+          });
+          mHead.appendChild(mBtn);
+          card.appendChild(mHead);
+
+          var wkRow = el("div", "ck-cal-weekdays");
+          wkRow.setAttribute("aria-hidden", "true");
+          for (var w = 0; w < 7; w++) {
+            wkRow.appendChild(el("span", "ck-cal-weekday", WEEKDAY_SHORT[w]));
+          }
+          card.appendChild(wkRow);
+
+          var daysGrid = el("div", "ck-cal-days");
+          var firstDow = new Date(Date.UTC(activeYear, monthIdx, 1)).getUTCDay();
+          var daysInMonth = new Date(Date.UTC(activeYear, monthIdx + 1, 0)).getUTCDate();
+
+          for (var pad = 0; pad < firstDow; pad++) {
+            var blank = el("span", "ck-cal-day ck-cal-day--empty", "");
+            blank.setAttribute("aria-hidden", "true");
+            daysGrid.appendChild(blank);
+          }
+
+          for (var dayNum = 1; dayNum <= daysInMonth; dayNum++) {
+            (function (dVal) {
+              var isoStr = formatIsoDate(activeYear, monthIdx, dVal);
+              var dayItems = byDay[isoStr] || [];
+              var isToday = (isoStr === todayIso);
+
+              if (dayItems.length > 0) {
+                var isDaySelected = (state.calDay === isoStr);
+                var dCls = "ck-cal-day ck-cal-day--has-events";
+                if (isDaySelected) dCls += " is-selected";
+                if (isToday) dCls += " is-today";
+
+                var dBtn = el("button", dCls, String(dVal));
+                dBtn.type = "button";
+                dBtn.setAttribute("aria-pressed", isDaySelected ? "true" : "false");
+
+                var previewTitles = [];
+                var maxTitles = Math.min(3, dayItems.length);
+                for (var pt = 0; pt < maxTitles; pt++) {
+                  previewTitles.push(dayItems[pt].name || "Listing");
+                }
+                var suffix = dayItems.length > maxTitles ? (", +" + (dayItems.length - maxTitles) + " more") : "";
+                var noun = dayItems.length === 1 ? "listing" : "listings";
+                var tipStr = formatHumanDate(isoStr) + ": " + dayItems.length + " " + noun + " - " + previewTitles.join(", ") + suffix;
+                dBtn.title = tipStr;
+                dBtn.setAttribute("aria-label", tipStr);
+
+                dBtn.addEventListener("click", function () {
+                  if (state.calDay === isoStr) {
+                    state.calDay = null;
+                    state.calMonth = null;
+                  } else {
+                    state.calDay = isoStr;
+                    state.calMonth = monthIdx;
+                  }
+                  renderList();
+                  audit.push("calendar_day", { mode: mode, date: state.calDay });
+                });
+                daysGrid.appendChild(dBtn);
+              } else {
+                var dSpan = el("span", isToday ? "ck-cal-day is-today" : "ck-cal-day", String(dVal));
+                daysGrid.appendChild(dSpan);
+              }
+            })(dayNum);
+          }
+
+          card.appendChild(daysGrid);
+          gridEl.appendChild(card);
+        })(mo);
+      }
+
+      calendarEl.appendChild(gridEl);
+
+      // 3. Chronological Dated Listings Below the 12-Month Grid
+      var selectedItems;
+      var scopeTitle;
+      if (state.calDay) {
+        selectedItems = (byDay[state.calDay] || []).slice().sort(compareChrono);
+        scopeTitle = formatHumanDate(state.calDay) + " (" + selectedItems.length + ")";
+      } else if (state.calMonth !== null) {
+        selectedItems = (byMonthItems[state.calMonth] || []).slice().sort(compareChrono);
+        scopeTitle = MONTH_NAMES[state.calMonth] + " " + activeYear + " (" + selectedItems.length + ")";
+      } else {
+        selectedItems = yearItems.slice().sort(compareChrono);
+        scopeTitle = activeYear + " dated " + cfg.nounPlural + " (" + selectedItems.length + ")";
+      }
+
+      var resultsWrap = el("div", "ck-cal-results");
+      var resultsHead = el("div", "ck-cal-results__head");
+      resultsHead.appendChild(el("h3", "ck-cal-results__title", scopeTitle));
+      if (state.calMonth !== null || state.calDay !== null) {
+        var showAllBtn = el("button", "ck-btn ck-btn--compact", "All " + activeYear);
+        showAllBtn.type = "button";
+        showAllBtn.addEventListener("click", function () {
+          state.calMonth = null;
+          state.calDay = null;
+          renderList();
+        });
+        resultsHead.appendChild(showAllBtn);
+      }
+      resultsWrap.appendChild(resultsHead);
+
+      if (selectedItems.length > 0) {
+        var calList = el("ol", "ck-list ck-list--list");
+        populateListNode(calList, selectedItems);
+        resultsWrap.appendChild(calList);
+      } else {
+        var emptyMsg = state.calDay
+          ? ("No dated " + cfg.nounPlural + " on " + formatHumanDate(state.calDay) + ".")
+          : (state.calMonth !== null
+            ? ("No dated " + cfg.nounPlural + " in " + MONTH_NAMES[state.calMonth] + " " + activeYear + ".")
+            : ("No dated " + cfg.nounPlural + " in " + activeYear + " match the current filters."));
+        resultsWrap.appendChild(el("div", "ck-empty", emptyMsg));
+      }
+
+      // Compact collapsed note for undated / check-site items
+      state.undatedItemsCache = undatedItems;
+      state.undatedRendered = false;
+      if (undatedItems.length > 0) {
+        var undatedFold = el("details", "ck-past-fold ck-cal-undated");
+        var undatedSummary = el("summary", "ck-past-fold__summary", "Undated or check-site " + cfg.nounPlural + " (" + undatedItems.length + ")");
+        var undatedBody = el("div", "ck-past-fold__body");
+        var undatedList = el("ol", "ck-list ck-list--list");
+        undatedBody.appendChild(undatedList);
+        undatedFold.appendChild(undatedSummary);
+        undatedFold.appendChild(undatedBody);
+        undatedFold.addEventListener("toggle", function () {
+          if (undatedFold.open && !state.undatedRendered && state.undatedItemsCache.length > 0) {
+            populateListNode(undatedList, state.undatedItemsCache);
+            state.undatedRendered = true;
+          }
+        });
+        resultsWrap.appendChild(undatedFold);
+      }
+
+      calendarEl.appendChild(resultsWrap);
+
+      state.visibleExportItems = selectedItems.length > 0 ? selectedItems : undatedItems;
+
+      var calSummaryText = yearItems.length + " dated " + cfg.nounPlural + " in " + activeYear;
+      if (state.calDay) {
+        calSummaryText = selectedItems.length + " " + cfg.nounPlural + " on " + formatHumanDate(state.calDay) + " (" + yearItems.length + " in " + activeYear + ")";
+      } else if (state.calMonth !== null) {
+        calSummaryText = selectedItems.length + " " + cfg.nounPlural + " in " + MONTH_NAMES[state.calMonth] + " " + activeYear + " (" + yearItems.length + " in " + activeYear + ")";
+      }
+      if (undatedItems.length > 0) {
+        calSummaryText += " (" + undatedItems.length + " undated below)";
+      }
+      if (state.totalExpected > state.items.length) {
+        calSummaryText += " (loading " + state.items.length + " of " + state.totalExpected + ")";
+      }
+      summaryCount.textContent = calSummaryText;
+      summaryMeta.textContent = formatTorontoTimestamp(state.generatedUtc, state.today);
+    }
+
+    function renderList() {
+      var parts = getPartitionedItems();
+      if (state.viewMode === "calendar") {
+        renderCalendarView(parts);
+        return;
+      }
+
+      calendarEl.hidden = true;
+      listEl.hidden = false;
+
+      var liveItems = parts.live;
+      var pastItems = parts.past;
+      var isFiltered = hasActiveUserFilters();
+      var totalLoaded = state.items.length;
+
+      state.pastItemsCache = pastItems;
+      state.pastRendered = false;
+      pastListEl.innerHTML = "";
+
+      if (state.statusFilter === "past") {
+        populateListNode(listEl, pastItems);
+        pastFold.hidden = true;
+        pastFold.open = false;
+        emptyEl.hidden = pastItems.length > 0;
+        state.visibleExportItems = pastItems;
+
+        var pastText = pastItems.length + " past and closed " + cfg.nounPlural;
+        if (state.totalExpected > totalLoaded) {
+          pastText += " (loading " + totalLoaded + " of " + state.totalExpected + ")";
+        }
+        summaryCount.textContent = pastText;
+      } else if (state.statusFilter === "open" || state.statusFilter === "ongoing") {
+        populateListNode(listEl, liveItems);
+        pastFold.hidden = true;
+        pastFold.open = false;
+        emptyEl.hidden = liveItems.length > 0;
+        state.visibleExportItems = liveItems;
+
+        var lbl = state.statusFilter === "open" ? cfg.openLabel.toLowerCase() : cfg.ongoingLabel.toLowerCase();
+        var subText = liveItems.length + " " + lbl + " " + cfg.nounPlural;
+        if (state.totalExpected > totalLoaded) {
+          subText += " (loading " + totalLoaded + " of " + state.totalExpected + ")";
+        }
+        summaryCount.textContent = subText;
+      } else {
+        // Default "active" view: render ALL live listings immediately, collapse ALL past/closed below
+        populateListNode(listEl, liveItems);
+        state.visibleExportItems = liveItems.length > 0 ? liveItems : pastItems;
+
+        if (pastItems.length > 0) {
+          pastFold.hidden = false;
+          pastSummary.textContent = "Past and closed listings (" + pastItems.length + ")";
+          var shouldAutoOpen = (liveItems.length === 0 && pastItems.length > 0);
+          if (!state.userToggledPast) {
+            pastFold.open = shouldAutoOpen;
+          }
+          if (pastFold.open) {
+            populateListNode(pastListEl, pastItems);
+            state.pastRendered = true;
+          }
+        } else {
+          pastFold.hidden = true;
+          pastFold.open = false;
+        }
+
+        emptyEl.hidden = (liveItems.length > 0 || pastItems.length > 0);
+
+        var countText = "";
+        if (isFiltered) {
+          countText = liveItems.length + " matching live " + cfg.nounPlural;
+          if (pastItems.length > 0) {
+            countText += " (" + pastItems.length + " past/closed matches below)";
+          }
+        } else {
+          countText = liveItems.length + " open and ongoing " + cfg.nounPlural;
+          if (pastItems.length > 0) {
+            countText += " (" + pastItems.length + " past/closed collapsed below)";
+          }
+        }
+        if (state.totalExpected > totalLoaded) {
+          countText += " (loading " + totalLoaded + " of " + state.totalExpected + ")";
+        }
+        summaryCount.textContent = countText;
+      }
+
+      summaryMeta.textContent = formatTorontoTimestamp(state.generatedUtc, state.today);
+    }
+
+    function loadRemainingEventChunks(chunks) {
+      if (state.loadingMoreChunks || chunks.length <= 1) return;
+      state.loadingMoreChunks = true;
+      var idx = 1;
+      function next() {
+        if (idx >= chunks.length) {
+          state.loadingMoreChunks = false;
+          renderList();
+          return;
+        }
+        var c = chunks[idx++];
+        loadFeedPayload(state.feedBase, c.key)
+          .then(function (data) {
+            if (data && Array.isArray(data.items)) {
+              for (var k = 0; k < data.items.length; k++) {
+                state.items.push(data.items[k]);
+              }
+            }
+            state.chunksLoaded += 1;
+            renderList();
+            window.setTimeout(next, 25);
+          })
+          .catch(function () {
+            window.setTimeout(next, 50);
+          });
+      }
+      window.setTimeout(next, 40);
+    }
+
+    // Initial feed load
+    audit.push("card_init", { mode: mode, feedBase: feedBase });
+
+    loadFeedPayload(feedBase, cfg.feedKey)
+      .then(function (payload) {
+        state.facets = payload.facets || null;
+        state.generatedUtc = payload.generated_utc || "";
+        state.today = payload.today || "";
+        populateLocationSelect(state.facets);
+        updateFacetCounts();
+
+        if (cfg.chunked) {
+          var chunks = Array.isArray(payload.chunks) ? payload.chunks : [];
+          state.totalExpected = Number(payload.total_items || 0);
+          state.chunksTotal = chunks.length;
+          if (chunks.length === 0) {
+            renderList();
+            return;
+          }
+          return loadFeedPayload(feedBase, chunks[0].key).then(function (firstChunk) {
+            state.items = Array.isArray(firstChunk.items) ? firstChunk.items.slice() : [];
+            state.chunksLoaded = 1;
+            renderList();
+            audit.push("feed_loaded", { mode: mode, loaded: state.items.length, total: state.totalExpected });
+            loadRemainingEventChunks(chunks);
+          });
+        } else {
+          state.items = Array.isArray(payload.items) ? payload.items.slice() : [];
+          state.totalExpected = state.items.length;
+          updateFacetCounts();
+          renderList();
+          audit.push("feed_loaded", { mode: mode, loaded: state.items.length });
+        }
+      })
+      .catch(function (err) {
+        summaryCount.textContent = "Could not load directory feed.";
+        emptyEl.textContent = "Feed unavailable (" + (err && err.message ? err.message : "load error") + ").";
+        emptyEl.hidden = false;
+      });
+  }
+
+  function boot() {
+    var nodes = document.querySelectorAll("[data-canuckos-mode]");
+    for (var i = 0; i < nodes.length; i++) {
+      if (nodes[i].getAttribute("data-canuckos-mounted") === "1") continue;
+      nodes[i].setAttribute("data-canuckos-mounted", "1");
+      mountCanuckosCard(nodes[i]);
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", boot);
+  } else {
+    boot();
+  }
+})();
