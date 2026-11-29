@@ -656,6 +656,38 @@
     root.classList.add("ck-root");
     root.innerHTML = "";
 
+    // Conditional Back-to-Canuckos breadcrumb shown ONLY when navigating from Canuckos hub
+    if (!cfg.isAggregate) {
+      var cameFromCanuckos = false;
+      try {
+        var qs = window.location.search || "";
+        if (/(?:^\?|&)from=canuckos(?:&|$)/i.test(qs)) {
+          cameFromCanuckos = true;
+        } else if (document.referrer && /\/canuckos(?:\.html|\/)?(?:\?|$)/i.test(document.referrer)) {
+          cameFromCanuckos = true;
+        }
+      } catch (e) {
+        cameFromCanuckos = false;
+      }
+      if (cameFromCanuckos && !document.querySelector(".ck-breadcrumb")) {
+        var hubUrl = root.getAttribute("data-hub-url") ||
+          (window.location.protocol === "file:" ? "canuckos.html" : (window.location.pathname.indexOf(".html") !== -1 ? "canuckos.html" : "/canuckos/"));
+        var crumb = el("nav", "ck-breadcrumb");
+        crumb.setAttribute("aria-label", "Breadcrumb");
+        var backLink = el("a", "ck-breadcrumb__back", "\u2190 Back to Canuckos");
+        backLink.href = hubUrl;
+        crumb.appendChild(backLink);
+        crumb.appendChild(el("span", "ck-breadcrumb__sep", "/"));
+        crumb.appendChild(el("span", "ck-breadcrumb__cur", cfg.title));
+        var postHdr = document.querySelector(".c-post-header");
+        if (postHdr && postHdr.parentNode) {
+          postHdr.parentNode.insertBefore(crumb, postHdr);
+        } else {
+          root.appendChild(crumb);
+        }
+      }
+    }
+
     // 1. Prominent Exitable Email Newsletter Strip (top of widget)
     var subDismissed = false;
     try {
@@ -963,6 +995,14 @@
     toolbar.appendChild(controlsGrid);
 
     // Facet filter pills (zero-count pills auto-hidden)
+    // On Aggregate hub, put the 4 stream combiner pills in their own dedicated row ABOVE status pills
+    var streamPillsRow = null;
+    if (cfg.isAggregate) {
+      streamPillsRow = el("div", "ck-pills-row ck-pills-row--streams");
+      streamPillsRow.setAttribute("role", "group");
+      streamPillsRow.setAttribute("aria-label", "Canuckos directory streams");
+    }
+
     var pillsRow = el("div", "ck-pills-row");
     pillsRow.setAttribute("role", "group");
     pillsRow.setAttribute("aria-label", "Directory quick filters");
@@ -995,10 +1035,12 @@
     }
 
     var pillsDivider = el("span", "ck-pills-divider");
-    pillsRow.appendChild(pillsDivider);
+    if (!cfg.isAggregate) {
+      pillsRow.appendChild(pillsDivider);
+    }
 
     var toggleButtons = {};
-    function addTogglePill(key, label, getter, setter) {
+    function addTogglePill(key, label, getter, setter, targetRow) {
       var btn = el("button", "ck-pill");
       btn.type = "button";
       btn.setAttribute("aria-pressed", "false");
@@ -1014,7 +1056,7 @@
         audit.push("filter_change", { mode: mode, facet: key, value: next });
       });
       toggleButtons[key] = { btn: btn, countEl: cnt, getter: getter };
-      pillsRow.appendChild(btn);
+      (targetRow || pillsRow).appendChild(btn);
     }
 
     addTogglePill("fee_free", "Fee-Free", function () { return state.feeFreeOnly; }, function (v) { state.feeFreeOnly = v; });
@@ -1053,10 +1095,10 @@
     var aggDrillLink = null;
     if (cfg.isAggregate) {
       var aggStreamSpecs = [
-        { key: "submissions", label: "Submissions", href: root.getAttribute("data-page-submissions") || "submissions.html" },
-        { key: "events", label: "Events", href: root.getAttribute("data-page-events") || "events.html" },
-        { key: "workshops", label: "Workshops", href: root.getAttribute("data-page-workshops") || "workshops.html" },
-        { key: "book-fairs", label: "Book Fairs", href: root.getAttribute("data-page-book-fairs") || "book_fairs.html" }
+        { key: "submissions", label: "Submissions", href: (root.getAttribute("data-page-submissions") || "submissions.html") + "?from=canuckos" },
+        { key: "events", label: "Events", href: (root.getAttribute("data-page-events") || "events.html") + "?from=canuckos" },
+        { key: "workshops", label: "Workshops", href: (root.getAttribute("data-page-workshops") || "workshops.html") + "?from=canuckos" },
+        { key: "book-fairs", label: "Book Fairs", href: (root.getAttribute("data-page-book-fairs") || "book_fairs.html") + "?from=canuckos" }
       ];
       for (var aIdx = 0; aIdx < aggStreamSpecs.length; aIdx++) {
         (function (sp) {
@@ -1071,13 +1113,14 @@
                 state.activeStreams.workshops = true;
                 state.activeStreams["book-fairs"] = true;
               }
-            }
+            },
+            streamPillsRow
           );
         })(aggStreamSpecs[aIdx]);
       }
       aggDrillLink = el("a", "ck-drilldown-link", "");
       aggDrillLink.hidden = true;
-      pillsRow.appendChild(aggDrillLink);
+      streamPillsRow.appendChild(aggDrillLink);
     }
 
     var resetBtn = el("button", "ck-btn ck-btn--compact", "Reset");
@@ -1110,8 +1153,14 @@
       renderList();
       audit.push("filter_change", { mode: mode, facet: "reset" });
     });
-    pillsRow.appendChild(resetBtn);
-    toolbar.appendChild(pillsRow);
+    if (cfg.isAggregate && streamPillsRow) {
+      streamPillsRow.appendChild(resetBtn);
+      toolbar.appendChild(streamPillsRow);
+      toolbar.appendChild(pillsRow);
+    } else {
+      pillsRow.appendChild(resetBtn);
+      toolbar.appendChild(pillsRow);
+    }
     root.appendChild(toolbar);
 
     // 5. Summary and Timestamp Bar
