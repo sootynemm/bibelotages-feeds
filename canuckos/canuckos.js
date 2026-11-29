@@ -582,6 +582,25 @@
       showLineage: false,
       showGrantFilters: true,
       showCalendar: false
+    },
+    aggregate: {
+      feedKey: "aggregate",
+      title: "Canuckos",
+      nounPlural: "listings",
+      chunked: false,
+      isAggregate: true,
+      activeLabel: "Open and Ongoing",
+      openLabel: "Dated and Open",
+      ongoingLabel: "Ongoing or Check Site",
+      pastLabel: "Past and Closed",
+      searchPlaceholder: "Search open calls, readings, book fairs, workshops, or cities",
+      showPaysWriters: false,
+      showSubmittable: false,
+      showFormat: false,
+      showRecurring: false,
+      showIcs: true,
+      showLineage: false,
+      showCalendar: true
     }
   };
 
@@ -612,6 +631,12 @@
       lineageOnly: false,
       grantCategory: "",
       grantScopeGroup: "",
+      activeStreams: {
+        submissions: true,
+        events: true,
+        workshops: true,
+        "book-fairs": true
+      },
       formatFilter: "",
       locationFilter: "",
       sortBy: "default",
@@ -1025,6 +1050,36 @@
       addTogglePill("scope_wir", "Writer-in-Residence", function () { return state.grantScopeGroup === "wir"; }, function (v) { state.grantScopeGroup = v ? "wir" : ""; });
     }
 
+    var aggDrillLink = null;
+    if (cfg.isAggregate) {
+      var aggStreamSpecs = [
+        { key: "submissions", label: "Submissions", href: root.getAttribute("data-page-submissions") || "submissions.html" },
+        { key: "events", label: "Events", href: root.getAttribute("data-page-events") || "events.html" },
+        { key: "workshops", label: "Workshops", href: root.getAttribute("data-page-workshops") || "workshops.html" },
+        { key: "book-fairs", label: "Book Fairs", href: root.getAttribute("data-page-book-fairs") || "book_fairs.html" }
+      ];
+      for (var aIdx = 0; aIdx < aggStreamSpecs.length; aIdx++) {
+        (function (sp) {
+          addTogglePill("stream_" + sp.key, sp.label,
+            function () { return Boolean(state.activeStreams[sp.key]); },
+            function (v) {
+              state.activeStreams[sp.key] = v;
+              var anyOn = state.activeStreams.submissions || state.activeStreams.events || state.activeStreams.workshops || state.activeStreams["book-fairs"];
+              if (!anyOn) {
+                state.activeStreams.submissions = true;
+                state.activeStreams.events = true;
+                state.activeStreams.workshops = true;
+                state.activeStreams["book-fairs"] = true;
+              }
+            }
+          );
+        })(aggStreamSpecs[aIdx]);
+      }
+      aggDrillLink = el("a", "ck-drilldown-link", "");
+      aggDrillLink.hidden = true;
+      pillsRow.appendChild(aggDrillLink);
+    }
+
     var resetBtn = el("button", "ck-btn ck-btn--compact", "Reset");
     resetBtn.type = "button";
     resetBtn.addEventListener("click", function () {
@@ -1037,6 +1092,10 @@
       state.lineageOnly = false;
       state.grantCategory = "";
       state.grantScopeGroup = "";
+      state.activeStreams.submissions = true;
+      state.activeStreams.events = true;
+      state.activeStreams.workshops = true;
+      state.activeStreams["book-fairs"] = true;
       state.formatFilter = "";
       state.locationFilter = "";
       state.sortBy = "default";
@@ -1199,6 +1258,19 @@
         var tk = tKeys[j];
         toggleButtons[tk].btn.setAttribute("aria-pressed", toggleButtons[tk].getter() ? "true" : "false");
       }
+      if (aggDrillLink) {
+        var onSpecs = [];
+        for (var a = 0; a < aggStreamSpecs.length; a++) {
+          if (state.activeStreams[aggStreamSpecs[a].key]) onSpecs.push(aggStreamSpecs[a]);
+        }
+        if (onSpecs.length === 1) {
+          aggDrillLink.href = onSpecs[0].href;
+          aggDrillLink.textContent = "Open full " + onSpecs[0].label + " directory \u2192";
+          aggDrillLink.hidden = false;
+        } else {
+          aggDrillLink.hidden = true;
+        }
+      }
     }
 
     function populateLocationSelect(facets) {
@@ -1322,6 +1394,7 @@
 
       var pastDatesEligible = 0;
       var grantN = 0, residencyN = 0, fedN = 0, provN = 0, muniN = 0, wirN = 0;
+      var streamCounts = { submissions: 0, events: 0, workshops: 0, "book-fairs": 0 };
       for (var pi = 0; pi < state.items.length; pi++) {
         var pit = state.items[pi];
         if (hasAtLeastMonthBetweenEditions(pit.history)) pastDatesEligible++;
@@ -1332,6 +1405,9 @@
         else if (sc === "provincial" || sc === "territorial") provN++;
         else if (sc === "municipal") muniN++;
         else if (sc === "writer-in-residence") wirN++;
+        if (pit._stream && !pit.is_past && pit.status_group !== "past") {
+          streamCounts[pit._stream] = (streamCounts[pit._stream] || 0) + 1;
+        }
       }
 
       setPillCount(toggleButtons.fee_free, counts.fee_free, false);
@@ -1347,6 +1423,10 @@
       setPillCount(toggleButtons.scope_provincial, provN, false);
       setPillCount(toggleButtons.scope_municipal, muniN, false);
       setPillCount(toggleButtons.scope_wir, wirN, false);
+      setPillCount(toggleButtons.stream_submissions, streamCounts.submissions, false);
+      setPillCount(toggleButtons.stream_events, streamCounts.events, false);
+      setPillCount(toggleButtons.stream_workshops, streamCounts.workshops, false);
+      setPillCount(toggleButtons["stream_book-fairs"], streamCounts["book-fairs"], false);
 
       var anyToggleVisible = false;
       var tKeys = Object.keys(toggleButtons);
@@ -1436,6 +1516,7 @@
         if (state.submittableOnly && !it.is_submittable) continue;
         if (state.recurringOnly && !it.recurring) continue;
         if (state.lineageOnly && !hasAtLeastMonthBetweenEditions(it.history)) continue;
+        if (cfg.isAggregate && it._stream && !state.activeStreams[it._stream]) continue;
         if (state.grantCategory && it.category !== state.grantCategory) continue;
         if (state.grantScopeGroup) {
           var scLow = String(it.scope || "").toLowerCase();
@@ -1546,6 +1627,9 @@
 
       // Right-hand facet tags, calendar (.ics) icon, Past dates toggle, and status / Check site pill rightmost
       var right = el("div", "ck-item__right");
+      if (cfg.isAggregate && item._stream_label) {
+        right.appendChild(el("span", "ck-badge", item._stream_label));
+      }
       if (item.fee_free) right.appendChild(el("span", "ck-badge", "Fee-free"));
       if (item.pays_writers) right.appendChild(el("span", "ck-badge", "Pays writers"));
       if (cfg.showGrantFilters && item.scope) {
@@ -2143,6 +2227,90 @@
 
     // Initial feed load
     audit.push("card_init", { mode: mode, feedBase: feedBase });
+
+    if (cfg.isAggregate) {
+      Promise.all([
+        loadFeedPayload(feedBase, "submissions"),
+        loadFeedPayload(feedBase, "events_manifest").then(function (man) {
+          var ch = Array.isArray(man.chunks) && man.chunks.length > 0 ? man.chunks[0].key : "events_chunk_001";
+          return loadFeedPayload(feedBase, ch).then(function (c1) {
+            return { generated_utc: man.generated_utc, today: man.today, items: c1.items || [] };
+          });
+        }),
+        loadFeedPayload(feedBase, "workshops"),
+        loadFeedPayload(feedBase, "book_fairs")
+      ]).then(function (arr) {
+        var defs = [
+          { key: "submissions", label: "Submission", payload: arr[0] },
+          { key: "events", label: "Event", payload: arr[1] },
+          { key: "workshops", label: "Workshop", payload: arr[2] },
+          { key: "book-fairs", label: "Book Fair", payload: arr[3] }
+        ];
+        var merged = [];
+        var provSet = Object.create(null);
+        var citySet = Object.create(null);
+        var openN = 0, ongoingN = 0, pastN = 0;
+        var latestGen = "";
+        var todayVal = "";
+
+        for (var d = 0; d < defs.length; d++) {
+          var p = defs[d].payload || {};
+          if (p.generated_utc && p.generated_utc > latestGen) latestGen = p.generated_utc;
+          if (p.today && !todayVal) todayVal = p.today;
+          var list = Array.isArray(p.items) ? p.items : [];
+          for (var j = 0; j < list.length; j++) {
+            var copy = Object.assign({}, list[j], {
+              _stream: defs[d].key,
+              _stream_label: defs[d].label
+            });
+            // Keep aggregate stream brisk: include all live items + recent past (skip multi-year event archive bloat)
+            var isPast = copy.is_past || copy.status_group === "past";
+            if (isPast && defs[d].key === "events") continue;
+            if (isPast) pastN++;
+            else if (copy.status_group === "open") openN++;
+            else ongoingN++;
+            if (copy.province) provSet[copy.province] = true;
+            if (copy.city) citySet[copy.city] = true;
+            merged.push(copy);
+          }
+        }
+
+        merged.sort(function (a, b) {
+          var pa = (a.is_past || a.status_group === "past") ? 2 : (a.status_group === "open" ? 0 : 1);
+          var pb = (b.is_past || b.status_group === "past") ? 2 : (b.status_group === "open" ? 0 : 1);
+          if (pa !== pb) return pa - pb;
+          var da = String(a.start_date || a.end_date || "9999-12-31");
+          var db = String(b.start_date || b.end_date || "9999-12-31");
+          if (da !== db) return da < db ? -1 : 1;
+          return String(a.name || "").localeCompare(String(b.name || ""));
+        });
+
+        var provs = Object.keys(provSet).sort();
+        if (provs.indexOf("Canada") !== -1) {
+          provs = ["Canada"].concat(provs.filter(function (x) { return x !== "Canada"; }));
+        }
+        state.facets = {
+          provinces: provs,
+          cities: Object.keys(citySet).sort(),
+          formats: [],
+          counts: { open: openN, ongoing: ongoingN, past: pastN, total: merged.length }
+        };
+        state.generatedUtc = latestGen;
+        state.today = todayVal;
+        state.items = merged;
+        state.totalExpected = merged.length;
+        populateLocationSelect(state.facets);
+        updateFacetCounts();
+        syncPills();
+        renderList();
+        audit.push("feed_loaded", { mode: mode, loaded: merged.length });
+      }).catch(function (err) {
+        summaryCount.textContent = "Could not load combined Canuckos feeds.";
+        emptyEl.textContent = "Feed unavailable (" + (err && err.message ? err.message : "load error") + ").";
+        emptyEl.hidden = false;
+      });
+      return;
+    }
 
     loadFeedPayload(feedBase, cfg.feedKey)
       .then(function (payload) {
