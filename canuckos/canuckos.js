@@ -2068,15 +2068,8 @@
       calendarEl.hidden = false;
       calendarEl.innerHTML = "";
 
-      // Combine live and past matching items so full years (e.g., 2026 and 2025) populate cleanly
-      var pool;
-      if (state.statusFilter === "past") {
-        pool = parts.past.slice();
-      } else if (state.statusFilter === "open" || state.statusFilter === "ongoing") {
-        pool = parts.live.slice();
-      } else {
-        pool = parts.live.concat(parts.past);
-      }
+      // Strictly respect active statusFilter: Open and Ongoing shows ONLY live upcoming/active listings
+      var pool = (state.statusFilter === "past") ? parts.past.slice() : parts.live.slice();
 
       var yearItemSets = Object.create(null);
       var yearItemLists = Object.create(null);
@@ -2230,11 +2223,17 @@
 
       calendarEl.appendChild(headerBar);
 
-      // 2. Stylized 12-Month Mini-Calendar Grid
+      // 2. Stylized Mini-Calendar Grid (upcoming/active months only unless viewing Past and Closed)
       var gridEl = el("div", "ck-cal-grid");
       var todayIso = state.today || "";
+      var todayYr = todayParsed ? todayParsed.year : new Date().getFullYear();
+      var todayMo = todayParsed ? (todayParsed.month - 1) : new Date().getMonth();
 
       for (var mo = 0; mo < 12; mo++) {
+        if (state.statusFilter !== "past") {
+          if (activeYear === todayYr && mo < todayMo) continue;
+          if (activeYear > todayYr && byMonthItems[mo].length === 0) continue;
+        }
         (function (monthIdx) {
           var monthCount = byMonthItems[monthIdx].length;
           var isMonthSelected = (state.calMonth === monthIdx && state.calDay === null);
