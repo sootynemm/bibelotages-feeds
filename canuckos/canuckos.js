@@ -21,10 +21,21 @@
   ];
   var WEEKDAY_SHORT = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
 
-  // Lightweight client-side interaction ring buffer (sessionStorage, capped at 200 events)
+  // Optional debug event ring buffer (enabled only with ?debug=1)
   function initAuditBuffer() {
-    if (window.__BIB_AUDIT__ && typeof window.__BIB_AUDIT__.push === "function") {
-      return window.__BIB_AUDIT__;
+    var debugEnabled = false;
+    try {
+      debugEnabled = /[?&]debug=1(?:&|$)/.test(window.location.search || "");
+    } catch (e) {
+      debugEnabled = false;
+    }
+    if (!debugEnabled) {
+      return {
+        push: function () { return null; },
+        getAll: function () { return []; },
+        size: function () { return 0; },
+        clear: function () { }
+      };
     }
     var buf = [];
     try {
@@ -72,13 +83,12 @@
         persist();
       }
     };
-    window.__BIB_AUDIT__ = api;
     return api;
   }
 
   var audit = initAuditBuffer();
 
-  // Dual HTTP fetch + file:// JSONP loader
+  // Feed loader
   var pendingJsonp = Object.create(null);
 
   window.__CANUCKOS_FEED_LOAD__ = function (key, payload) {
@@ -810,26 +820,57 @@
       return inp;
     }
 
-    var drName = makeDrawerField("Listing name (required)", "text", "name", "Magazine, event, workshop, or fair name", false);
-    var drUrl = makeDrawerField("Official URL (required)", "url", "url", "https://...", false);
+    var drName = makeDrawerField("Listing name (required)", "text", "name", "Magazine, reading, workshop, or bookfair name", false);
+    var drUrl = makeDrawerField("URL or social link (required)", "url", "url", "https://...", false);
     var drLoc = makeDrawerField("City or province", "text", "location", "e.g. Montreal, QC or Online", false);
+    var drDate = makeDrawerField("Date and time (if applicable)", "text", "date", "e.g. 2026-12-11, 6:00 PM - 9:00 PM EST", false);
+    var drFormatWrap = el("div", "ck-field");
+    var drFormatId = "ck-dr-" + mode + "-format-" + Math.floor(Math.random() * 100000);
+    var drFormatLbl = el("label", "ck-label", "Format");
+    drFormatLbl.setAttribute("for", drFormatId);
+    var drFormat = el("select", "ck-select");
+    drFormat.id = drFormatId;
+    drFormat.name = "format";
+    var fmtOpts = [
+      ["", "Unspecified"],
+      ["in-person", "In-person"],
+      ["online", "Online"],
+      ["hybrid", "Hybrid"]
+    ];
+    for (var fi = 0; fi < fmtOpts.length; fi++) {
+      var fOpt = document.createElement("option");
+      fOpt.value = fmtOpts[fi][0];
+      fOpt.textContent = fmtOpts[fi][1];
+      drFormat.appendChild(fOpt);
+    }
+    drFormatWrap.appendChild(drFormatLbl);
+    drFormatWrap.appendChild(drFormat);
+    drawerGrid.appendChild(drFormatWrap);
+    var drFee = makeDrawerField("Fee or admission", "text", "fee", "e.g. Free, PWYC, $5", false);
+    var drSocial = makeDrawerField("Instagram or social handle", "text", "social", "e.g. @argobookshop or https://...", false);
     var drEmail = makeDrawerField("Your email (optional)", "email", "email", "For follow-up if needed", false);
-    var drNotes = makeDrawerField("Details, dates, or issue description", "textarea", "notes", "Share current dates, fee or pay details, or what needs correction", true);
+    var drNotes = makeDrawerField("Venue, readers, access details, or notes", "textarea", "notes", "Share street address, readers, mask/door notes, deadlines, or what needs correction", true);
 
     drawerForm.appendChild(drawerGrid);
 
     var drawerBtns = el("div", "ck-drawer__actions");
     var drSubmitBtn = el("button", "ck-btn ck-btn--primary ck-btn--compact", "Prepare submission");
     drSubmitBtn.type = "submit";
-    var drCopyBtn = el("button", "ck-btn ck-btn--compact", "Copy summary");
+    var drMailBtn = el("a", "ck-btn ck-btn--primary ck-btn--compact", "Email to editor");
+    drMailBtn.hidden = true;
+    var drCopyBtn = el("button", "ck-btn ck-btn--compact", "Copy TOML / JSON");
     drCopyBtn.type = "button";
     drCopyBtn.hidden = true;
     drawerBtns.appendChild(drSubmitBtn);
+    drawerBtns.appendChild(drMailBtn);
     drawerBtns.appendChild(drCopyBtn);
     drawerForm.appendChild(drawerBtns);
 
     var drStatus = el("p", "ck-drawer__status", "");
+    var drPreview = el("pre", "ck-drawer__preview", "");
+    drPreview.hidden = true;
     drawerForm.appendChild(drStatus);
+    drawerForm.appendChild(drPreview);
     drawerEl.appendChild(drawerForm);
     root.appendChild(drawerEl);
 
@@ -856,6 +897,9 @@
       drawerEl.hidden = false;
       drStatus.textContent = "";
       drCopyBtn.hidden = true;
+      drMailBtn.hidden = true;
+      drPreview.hidden = true;
+      drPreview.textContent = "";
       lastPreparedText = "";
 
       if (kind === "report") {
@@ -864,7 +908,7 @@
         drSubmitBtn.textContent = "Prepare correction";
       } else {
         drawerTitle.textContent = "Add a listing";
-        drawerSub.textContent = "Suggest a Canadian literary magazine, event, workshop, or bookfair.";
+        drawerSub.textContent = "Suggest a Canadian literary magazine, reading, workshop, or bookfair. Generates an email draft and ready-to-paste record.";
         drSubmitBtn.textContent = "Prepare submission";
       }
 
@@ -883,29 +927,95 @@
     btnReport.addEventListener("click", function () { toggleDrawer("report"); });
     drawerCloseBtn.addEventListener("click", closeDrawer);
 
+    function escToml(val) {
+      return String(val || "").replace(/\\/g, "\\\\").replace(/"/g, "\\\"").replace(/\r?\n/g, " ");
+    }
+
+    function normalizeSocialInput(raw) {
+      var s = String(raw || "").trim();
+      if (!s) return null;
+      if (/^https?:\/\//i.test(s)) {
+        var low = s.toLowerCase();
+        var plat = "instagram";
+        if (low.indexOf("bsky.app") !== -1) plat = "bluesky";
+        else if (low.indexOf("facebook.com") !== -1) plat = "facebook";
+        else if (low.indexOf("x.com") !== -1 || low.indexOf("twitter.com") !== -1) plat = "twitter";
+        else if (low.indexOf("youtube.com") !== -1) plat = "youtube";
+        else if (low.indexOf("mastodon") !== -1) plat = "mastodon";
+        return { platform: plat, url: s };
+      }
+      var handle = s.replace(/^@+/, "");
+      if (!handle) return null;
+      return { platform: "instagram", url: "https://www.instagram.com/" + handle + "/" };
+    }
+
     drawerForm.addEventListener("submit", function (e) {
       e.preventDefault();
       var nm = drName.value.trim();
       var u = drUrl.value.trim();
       if (!nm || !u) {
-        drStatus.textContent = "Please include both a listing name and an official URL.";
+        drStatus.textContent = "Please include both a listing name and a URL or social link.";
         return;
       }
       var mail = drEmail.value.trim();
       if (mail) {
         try { window.localStorage.setItem("bib_canuckos_reader_email", mail); } catch (err) { }
       }
+      var dtRaw = drDate.value.trim();
+      var isoMatch = dtRaw.match(/\b(\d{4}-\d{2}-\d{2})\b/);
+      var isoDate = isoMatch ? isoMatch[1] : "";
+      var startTime = isoDate ? dtRaw.replace(isoDate, "").replace(/^[,\s-]+/, "").trim() : dtRaw;
+      var locVal = drLoc.value.trim();
+      var fmtVal = drFormat.value || "";
+      var feeVal = drFee.value.trim();
+      var socObj = normalizeSocialInput(drSocial.value);
+      var notesVal = drNotes.value.trim();
+
       var payload = {
         action: state.drawerMode || "add",
         directory: mode,
         name: nm,
         url: u,
-        location: drLoc.value.trim(),
+        location: locVal,
+        date: isoDate || dtRaw,
+        start_time: startTime,
+        format: fmtVal,
+        fee: feeVal,
+        social: socObj ? socObj.url : "",
         email: mail,
-        notes: drNotes.value.trim(),
+        notes: notesVal,
         submitted_utc: new Date().toISOString()
       };
-      lastPreparedText = JSON.stringify(payload, null, 2);
+
+      var slugId = "editorial-" + nm.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48) + (isoDate ? "-" + isoDate : "");
+      var isEventStyle = (state.drawerMode !== "report") && (mode === "events" || (mode === "aggregate" && Boolean(isoDate)));
+      if (isEventStyle) {
+        var tomlLines = [
+          "[[events]]",
+          "id = \"" + escToml(slugId) + "\"",
+          "name = \"" + escToml(nm) + "\"",
+          "city = \"" + escToml(locVal || "Canada") + "\"",
+          "date = \"" + escToml(isoDate || dtRaw) + "\"",
+          "start_time = \"" + escToml(startTime) + "\"",
+          "format = \"" + escToml(fmtVal || "in-person") + "\"",
+          "fee = \"" + escToml(feeVal) + "\"",
+          "fee_free = " + (/^free\b/i.test(feeVal) ? "true" : "false"),
+          "recurring = false",
+          "url = \"" + escToml(u) + "\"",
+          "platform = \"" + (u.toLowerCase().indexOf("instagram.com") !== -1 ? "Instagram" : "Web") + "\"",
+          "verified = true",
+          "notes = \"" + escToml(notesVal) + "\""
+        ];
+        if (socObj) {
+          tomlLines.push("socials = [");
+          tomlLines.push("  { platform = \"" + escToml(socObj.platform) + "\", url = \"" + escToml(socObj.url) + "\" }");
+          tomlLines.push("]");
+        }
+        lastPreparedText = tomlLines.join("\n") + "\n\n---\nJSON:\n" + JSON.stringify(payload, null, 2);
+      } else {
+        lastPreparedText = JSON.stringify(payload, null, 2);
+      }
+
       try {
         var key = "bib_canuckos_drafts_v1";
         var prev = JSON.parse(window.sessionStorage.getItem(key) || "[]");
@@ -914,8 +1024,15 @@
         window.sessionStorage.setItem(key, JSON.stringify(prev.slice(-25)));
       } catch (err) { }
 
-      drStatus.textContent = "Draft saved locally in this session. Copy the summary below to send to the editors.";
+      var contactEmail = (root.getAttribute("data-contact-email") || "").trim();
+      var subj = "[Canuckos] " + (state.drawerMode === "report" ? "Correction: " : "Add listing: ") + nm;
+      var mailBody = "Canuckos listing submission (" + mode + ")\n\n" + lastPreparedText;
+      drMailBtn.href = "mailto:" + encodeURIComponent(contactEmail) + "?subject=" + encodeURIComponent(subj) + "&body=" + encodeURIComponent(mailBody);
+      drMailBtn.hidden = false;
       drCopyBtn.hidden = false;
+      drPreview.textContent = lastPreparedText;
+      drPreview.hidden = false;
+      drStatus.textContent = "Ready below. Click Email to editor to open a pre-filled email draft, or Copy TOML / JSON directly.";
       audit.push("drawer_submit", { mode: mode, action: payload.action, name: nm });
     });
 
@@ -923,7 +1040,7 @@
       if (!lastPreparedText) return;
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(lastPreparedText).then(function () {
-          drStatus.textContent = "Copied draft summary to clipboard.";
+          drStatus.textContent = "Copied TOML / JSON block to clipboard.";
         }).catch(function () {
           drStatus.textContent = "Clipboard copy was blocked by the browser.";
         });
@@ -1722,7 +1839,7 @@
       var head = el("div", "ck-item__head");
       var main = el("div", "ck-item__main");
 
-      // Title + monochrome HTTP 200 verified badge
+      // Title + verified badge
       var titleWrap = el("div", "ck-item__title-wrap");
       var primaryHref = item.call_url || item.main_url || item.masthead_url || "";
       if (primaryHref) {
