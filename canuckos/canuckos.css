@@ -1289,7 +1289,7 @@ body:has([data-canuckos-mode]),
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
   gap: var(--space-8);
-  margin: 0 0 var(--space-20);
+  margin: var(--space-24) 0 var(--space-20);
 }
 
 .ck-portal-card {

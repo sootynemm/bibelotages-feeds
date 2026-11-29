@@ -550,13 +550,13 @@
     },
     "book-fairs": {
       feedKey: "book_fairs",
-      title: "Book Fairs",
-      nounPlural: "book fairs",
+      title: "Bookfairs",
+      nounPlural: "bookfairs",
       chunked: false,
       openLabel: "Upcoming",
       ongoingLabel: "Annual or Ongoing",
       pastLabel: "Past and Closed",
-      searchPlaceholder: "Search book fairs, zine expos, cities, or archive years",
+      searchPlaceholder: "Search bookfairs, zine expos, cities, or archive years",
       showPaysWriters: false,
       showSubmittable: false,
       showFormat: true,
@@ -593,7 +593,7 @@
       openLabel: "Dated and Open",
       ongoingLabel: "Ongoing or Check Site",
       pastLabel: "Past and Closed",
-      searchPlaceholder: "Search open calls, readings, book fairs, workshops, or cities",
+      searchPlaceholder: "Search open calls, readings, bookfairs, workshops, or cities",
       showPaysWriters: false,
       showSubmittable: false,
       showFormat: false,
@@ -864,7 +864,7 @@
         drSubmitBtn.textContent = "Prepare correction";
       } else {
         drawerTitle.textContent = "Add a listing";
-        drawerSub.textContent = "Suggest a Canadian literary magazine, event, workshop, or book fair.";
+        drawerSub.textContent = "Suggest a Canadian literary magazine, event, workshop, or bookfair.";
         drSubmitBtn.textContent = "Prepare submission";
       }
 
@@ -1007,6 +1007,13 @@
     pillsRow.setAttribute("role", "group");
     pillsRow.setAttribute("aria-label", "Directory quick filters");
 
+    var attrPillsRow = null;
+    if (!cfg.isAggregate) {
+      attrPillsRow = el("div", "ck-pills-row ck-pills-row--attrs");
+      attrPillsRow.setAttribute("role", "group");
+      attrPillsRow.setAttribute("aria-label", "Additional directory filters");
+    }
+
     var statusButtons = {};
     var statusSpecs = [
       { key: "active", label: cfg.activeLabel || "Open and Ongoing" },
@@ -1034,12 +1041,8 @@
       })(statusSpecs[sIdx]);
     }
 
-    var pillsDivider = el("span", "ck-pills-divider");
-    if (!cfg.isAggregate) {
-      pillsRow.appendChild(pillsDivider);
-    }
-
     var toggleButtons = {};
+    var attrToggleKeys = [];
     function addTogglePill(key, label, getter, setter, targetRow) {
       var btn = el("button", "ck-pill");
       btn.type = "button";
@@ -1056,7 +1059,11 @@
         audit.push("filter_change", { mode: mode, facet: key, value: next });
       });
       toggleButtons[key] = { btn: btn, countEl: cnt, getter: getter };
-      (targetRow || pillsRow).appendChild(btn);
+      var destRow = targetRow || attrPillsRow || pillsRow;
+      if (attrPillsRow && destRow === attrPillsRow) {
+        attrToggleKeys.push(key);
+      }
+      destRow.appendChild(btn);
     }
 
     addTogglePill("fee_free", "Fee-Free", function () { return state.feeFreeOnly; }, function (v) { state.feeFreeOnly = v; });
@@ -1084,12 +1091,12 @@
       addTogglePill("lineage", "With Past Dates", function () { return state.lineageOnly; }, function (v) { state.lineageOnly = v; });
     }
     if (cfg.showGrantFilters) {
-      addTogglePill("grant_only", "Grants", function () { return state.grantCategory === "grant"; }, function (v) { state.grantCategory = v ? "grant" : ""; });
-      addTogglePill("residency_only", "Residencies", function () { return state.grantCategory === "residency"; }, function (v) { state.grantCategory = v ? "residency" : ""; });
-      addTogglePill("scope_federal", "Federal and National", function () { return state.grantScopeGroup === "federal"; }, function (v) { state.grantScopeGroup = v ? "federal" : ""; });
-      addTogglePill("scope_provincial", "Provincial and Territorial", function () { return state.grantScopeGroup === "provincial"; }, function (v) { state.grantScopeGroup = v ? "provincial" : ""; });
-      addTogglePill("scope_municipal", "Municipal", function () { return state.grantScopeGroup === "municipal"; }, function (v) { state.grantScopeGroup = v ? "municipal" : ""; });
-      addTogglePill("scope_wir", "Writer-in-Residence", function () { return state.grantScopeGroup === "wir"; }, function (v) { state.grantScopeGroup = v ? "wir" : ""; });
+      addTogglePill("grant_only", "Grants", function () { return state.grantCategory === "grant"; }, function (v) { state.grantCategory = v ? "grant" : ""; }, pillsRow);
+      addTogglePill("residency_only", "Residencies", function () { return state.grantCategory === "residency"; }, function (v) { state.grantCategory = v ? "residency" : ""; }, pillsRow);
+      addTogglePill("scope_federal", "Federal and National", function () { return state.grantScopeGroup === "federal"; }, function (v) { state.grantScopeGroup = v ? "federal" : ""; }, attrPillsRow);
+      addTogglePill("scope_provincial", "Provincial and Territorial", function () { return state.grantScopeGroup === "provincial"; }, function (v) { state.grantScopeGroup = v ? "provincial" : ""; }, attrPillsRow);
+      addTogglePill("scope_municipal", "Municipal", function () { return state.grantScopeGroup === "municipal"; }, function (v) { state.grantScopeGroup = v ? "municipal" : ""; }, attrPillsRow);
+      addTogglePill("scope_wir", "Writer-in-Residence", function () { return state.grantScopeGroup === "wir"; }, function (v) { state.grantScopeGroup = v ? "wir" : ""; }, attrPillsRow);
     }
 
     var aggDrillLink = null;
@@ -1098,7 +1105,7 @@
         { key: "submissions", label: "Submissions", href: (root.getAttribute("data-page-submissions") || "submissions.html") + "?from=canuckos" },
         { key: "events", label: "Events", href: (root.getAttribute("data-page-events") || "events.html") + "?from=canuckos" },
         { key: "workshops", label: "Workshops", href: (root.getAttribute("data-page-workshops") || "workshops.html") + "?from=canuckos" },
-        { key: "book-fairs", label: "Book Fairs", href: (root.getAttribute("data-page-book-fairs") || "book_fairs.html") + "?from=canuckos" }
+        { key: "book-fairs", label: "Bookfairs", href: (root.getAttribute("data-page-book-fairs") || "book_fairs.html") + "?from=canuckos" }
       ];
       for (var aIdx = 0; aIdx < aggStreamSpecs.length; aIdx++) {
         (function (sp) {
@@ -1157,6 +1164,10 @@
       streamPillsRow.appendChild(resetBtn);
       toolbar.appendChild(streamPillsRow);
       toolbar.appendChild(pillsRow);
+    } else if (attrPillsRow) {
+      attrPillsRow.appendChild(resetBtn);
+      toolbar.appendChild(pillsRow);
+      toolbar.appendChild(attrPillsRow);
     } else {
       pillsRow.appendChild(resetBtn);
       toolbar.appendChild(pillsRow);
@@ -1565,15 +1576,22 @@
       setPillCount(toggleButtons.stream_workshops, streamCounts.workshops, false);
       setPillCount(toggleButtons["stream_book-fairs"], streamCounts["book-fairs"], false);
 
-      var anyToggleVisible = false;
-      var tKeys = Object.keys(toggleButtons);
-      for (var i = 0; i < tKeys.length; i++) {
-        if (!toggleButtons[tKeys[i]].btn.hidden) {
-          anyToggleVisible = true;
-          break;
+      if (attrPillsRow) {
+        var anyAttrVisible = false;
+        for (var i = 0; i < attrToggleKeys.length; i++) {
+          var ak = attrToggleKeys[i];
+          if (toggleButtons[ak] && !toggleButtons[ak].btn.hidden) {
+            anyAttrVisible = true;
+            break;
+          }
+        }
+        attrPillsRow.hidden = !anyAttrVisible;
+        if (anyAttrVisible && resetBtn.parentNode !== attrPillsRow) {
+          attrPillsRow.appendChild(resetBtn);
+        } else if (!anyAttrVisible && resetBtn.parentNode !== pillsRow) {
+          pillsRow.appendChild(resetBtn);
         }
       }
-      pillsDivider.hidden = !anyToggleVisible;
     }
 
     function indexItemSearchText(item) {
@@ -1734,7 +1752,7 @@
       } else if (IS_LOCAL_EDITORIAL && primaryHref) {
         var edBtn = el("button", "ck-editorial-btn", "+ Verify");
         edBtn.type = "button";
-        edBtn.title = "Copy TOML entry for data/verified_registry.toml";
+        edBtn.title = "Copy editorial [[verified]] TOML snippet to clipboard (does not auto-save)";
         edBtn.addEventListener("click", function () {
           var todayIso = state.today || new Date().toISOString().slice(0, 10);
           var toml = "\n[[verified]]\nid = \"" + String(item.id || "").replace(/"/g, "") +
@@ -2417,7 +2435,7 @@
           { key: "submissions", label: "Submission", payload: arr[0] },
           { key: "events", label: "Event", payload: arr[1] },
           { key: "workshops", label: "Workshop", payload: arr[2] },
-          { key: "book-fairs", label: "Book Fair", payload: arr[3] }
+          { key: "book-fairs", label: "Bookfair", payload: arr[3] }
         ];
         var merged = [];
         var provSet = Object.create(null);
