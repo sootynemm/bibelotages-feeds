@@ -4,6 +4,7 @@
   var AUDIT_STORAGE_KEY = "bib_canuckos_audit_v1";
   var AUDIT_MAX_EVENTS = 200;
   var SUB_DISMISS_KEY = "bib_canuckos_sub_dismissed";
+  var PLR_DISMISS_KEY = "bib_canuckos_plr_dismissed";
   var DEFAULT_VERIFIED_ICON = (function () {
     try {
       var cur = document.currentScript;
@@ -349,6 +350,26 @@
     }, 1000);
   }
 
+  // Defensive URL guard: never route human clicks to raw JSON/API/iCal endpoints or X/Twitter
+  function isHumanHtmlUrl(url) {
+    var s = String(url || "").trim();
+    if (!s || !/^https?:\/\//i.test(s)) return false;
+    var low = s.toLowerCase();
+    if (low.indexOf("/wp-json/") !== -1) return false;
+    if (/[?&]ical=1(?:&|$)/i.test(low)) return false;
+    if (/\.json(?:[?#]|$)/i.test(low)) return false;
+    if (low.indexOf("x.com/") !== -1 || low.indexOf("twitter.com/") !== -1) return false;
+    return true;
+  }
+
+  function resolvePrimaryHref(item) {
+    if (!item) return "";
+    if (isHumanHtmlUrl(item.call_url)) return item.call_url;
+    if (isHumanHtmlUrl(item.main_url)) return item.main_url;
+    if (isHumanHtmlUrl(item.masthead_url)) return item.masthead_url;
+    return "";
+  }
+
   // RFC 4180 CSV export
   function csvCell(val) {
     var s = String(val === undefined || val === null ? "" : val);
@@ -376,19 +397,20 @@
     var lines = [headers.map(csvCell).join(",")];
     for (var i = 0; i < items.length; i++) {
       var it = items[i];
-      var primaryUrl = it.call_url || it.main_url || it.masthead_url || "";
+      var primaryUrl = resolvePrimaryHref(it);
+      var mainUrl = isHumanHtmlUrl(it.main_url) ? it.main_url : "";
       var row = [
         it.name || "",
         it.location || "",
         it.province || "",
         it.status_badge || "",
         it.dates || "",
-        it.fee || "",
+        it.category === "jobs" ? "" : (it.fee || ""),
         it.pay || "",
         it.format || "",
         it.verified_note || "",
         primaryUrl,
-        it.main_url || "",
+        mainUrl,
         it.notes || ""
       ];
       lines.push(row.map(csvCell).join(","));
@@ -404,12 +426,13 @@
     lines.push("", "Exported listings: " + items.length, "");
     for (var i = 0; i < items.length; i++) {
       var it = items[i];
-      var href = it.call_url || it.main_url || it.masthead_url || "";
+      var href = resolvePrimaryHref(it);
       var titlePart = href ? ("[" + (it.name || "Listing") + "](" + href + ")") : (it.name || "Listing");
       var metaParts = [];
       if (it.location) metaParts.push(it.location);
       if (it.dates) metaParts.push(it.dates);
-      if (it.status_badge) metaParts.push(it.status_badge);
+      if (it.juried) metaParts.push("Juried");
+      if (it.status_badge) metaParts.push(String(it.status_badge).replace(/\s*\(\s*juried\s*\)/ig, "").trim());
       if (it.verified_tier === "http_200") metaParts.push("Verified");
       var line = "- **" + titlePart + "**";
       if (metaParts.length > 0) {
@@ -452,10 +475,10 @@
     var dtEnd = addDaysIso(endIso, 1) || dtStart;
     var stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
     var uid = sanitizeFilename(item.id || item.name) + "@bibelotages.com";
-    var url = item.call_url || item.main_url || "https://bibelotages.com/";
+    var url = resolvePrimaryHref(item) || "https://bibelotages.com/";
     var descParts = [];
     if (item.dates) descParts.push("Dates: " + item.dates);
-    if (item.fee) descParts.push("Cost: " + item.fee);
+    if (item.fee && item.category !== "jobs") descParts.push("Cost: " + item.fee);
     if (item.notes) descParts.push(item.notes);
     descParts.push("Source: " + url);
 
@@ -493,10 +516,10 @@
     if (!startIso) return "";
     var dtStart = startIso.replace(/-/g, "");
     var dtEnd = addDaysIso(endIso, 1) || dtStart;
-    var url = item.call_url || item.main_url || "https://bibelotages.com/";
+    var url = resolvePrimaryHref(item) || "https://bibelotages.com/";
     var descParts = [];
     if (item.dates) descParts.push("Dates: " + item.dates);
-    if (item.fee) descParts.push("Cost: " + item.fee);
+    if (item.fee && item.category !== "jobs") descParts.push("Cost: " + item.fee);
     if (item.notes) descParts.push(item.notes);
     descParts.push("Source: " + url);
     var params = [
@@ -638,6 +661,27 @@
       showGrantFilters: true,
       showCalendar: false
     },
+    money: {
+      feedKey: "money",
+      title: "Money",
+      nounPlural: "opportunities",
+      chunked: false,
+      activeLabel: "All",
+      openLabel: "Live and Dated",
+      ongoingLabel: "Ongoing / Portals",
+      pastLabel: "Past and Closed",
+      searchPlaceholder: "Search grants, residencies, jobs, prizes, Indigenous funds, or provinces",
+      showPaysWriters: false,
+      showSubmittable: false,
+      showFormat: false,
+      showRecurring: false,
+      showIcs: true,
+      showLineage: false,
+      showMoneyFilters: true,
+      showPlrCard: true,
+      showJobsRss: true,
+      showCalendar: false
+    },
     aggregate: {
       feedKey: "aggregate",
       title: "Canuckos",
@@ -649,7 +693,7 @@
       ongoingLabel: "Ongoing or Check Site",
       pastLabel: "Past and Closed",
       searchPlaceholder: "Search open calls, readings, bookfairs, workshops, or cities",
-      showPaysWriters: false,
+      showPaysWriters: true,
       showSubmittable: false,
       showFormat: false,
       showRecurring: false,
@@ -686,6 +730,12 @@
       lineageOnly: false,
       grantCategory: "",
       grantScopeGroup: "",
+      moneyCategory: "",
+      indigenousOnly: false,
+      liveJobsOnly: false,
+      plrMeta: null,
+      jobsRssUrl: "",
+      mobileFiltersOpen: false,
       activeStreams: {
         submissions: true,
         events: true,
@@ -711,7 +761,7 @@
     root.classList.add("ck-root");
     root.innerHTML = "";
 
-    // Conditional Back-to-Canuckos breadcrumb shown ONLY when navigating from Canuckos hub
+    // Conditional Back-to-Canuckos breadcrumb shown ONLY when navigating from Canuckos
     if (!cfg.isAggregate) {
       var cameFromCanuckos = false;
       try {
@@ -779,6 +829,15 @@
     newsletterStrip.appendChild(newsletterActions);
     root.appendChild(newsletterStrip);
 
+    // 1b. Compact Public Lending Right (PLR) Strip directly above List | Cards (/money mode)
+    var plrWrap = null;
+    if (cfg.showPlrCard) {
+      plrWrap = el("section", "ck-plr-wrap");
+      plrWrap.hidden = true;
+      plrWrap.setAttribute("aria-label", "Public Lending Right (PLR) program guide");
+      root.appendChild(plrWrap);
+    }
+
     // 2. Compact Top Utility Row (List | Cards | Calendar, + Add, Report a problem, Exports)
     var utilityRow = el("div", "ck-utility-row");
     var utilityLeft = el("div", "ck-utility-group");
@@ -819,6 +878,15 @@
     btnExportMd.type = "button";
     var btnPrint = el("button", "ck-btn ck-btn--compact", "Print / Export PDF");
     btnPrint.type = "button";
+    var btnJobsRss = null;
+    if (cfg.showJobsRss) {
+      btnJobsRss = el("a", "ck-btn ck-btn--compact ck-rss-btn", "Subscribe to Jobs RSS");
+      btnJobsRss.href = joinBase(feedBase, "money_jobs.xml");
+      btnJobsRss.target = "_blank";
+      btnJobsRss.rel = "noopener noreferrer";
+      btnJobsRss.title = "Subscribe to Canadian Literary and Publishing Jobs RSS 2.0 feed";
+      utilityRight.appendChild(btnJobsRss);
+    }
     utilityRight.appendChild(btnExportCsv);
     utilityRight.appendChild(btnExportMd);
     utilityRight.appendChild(btnPrint);
@@ -903,7 +971,7 @@
     drSubmitBtn.type = "submit";
     var drMailBtn = el("a", "ck-btn ck-btn--primary ck-btn--compact", "Email to editor");
     drMailBtn.hidden = true;
-    var drCopyBtn = el("button", "ck-btn ck-btn--compact", "Copy TOML / JSON");
+    var drCopyBtn = el("button", "ck-btn ck-btn--compact", "Copy note for email");
     drCopyBtn.type = "button";
     drCopyBtn.hidden = true;
     drawerBtns.appendChild(drSubmitBtn);
@@ -953,7 +1021,7 @@
         drSubmitBtn.textContent = "Prepare correction";
       } else {
         drawerTitle.textContent = "Add a listing";
-        drawerSub.textContent = "Suggest a Canadian literary magazine, reading, workshop, or bookfair. Generates an email draft and ready-to-paste record.";
+        drawerSub.textContent = "Suggest a Canadian literary magazine, reading, workshop, bookfair, or funding opportunity.";
         drSubmitBtn.textContent = "Prepare submission";
       }
 
@@ -1033,34 +1101,20 @@
         submitted_utc: new Date().toISOString()
       };
 
-      var slugId = "editorial-" + nm.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48) + (isoDate ? "-" + isoDate : "");
-      var isEventStyle = (state.drawerMode !== "report") && (mode === "events" || (mode === "aggregate" && Boolean(isoDate)));
-      if (isEventStyle) {
-        var tomlLines = [
-          "[[events]]",
-          "id = \"" + escToml(slugId) + "\"",
-          "name = \"" + escToml(nm) + "\"",
-          "city = \"" + escToml(locVal || "Canada") + "\"",
-          "date = \"" + escToml(isoDate || dtRaw) + "\"",
-          "start_time = \"" + escToml(startTime) + "\"",
-          "format = \"" + escToml(fmtVal || "in-person") + "\"",
-          "fee = \"" + escToml(feeVal) + "\"",
-          "fee_free = " + (/^free\b/i.test(feeVal) ? "true" : "false"),
-          "recurring = false",
-          "url = \"" + escToml(u) + "\"",
-          "platform = \"" + (u.toLowerCase().indexOf("instagram.com") !== -1 ? "Instagram" : "Web") + "\"",
-          "verified = true",
-          "notes = \"" + escToml(notesVal) + "\""
-        ];
-        if (socObj) {
-          tomlLines.push("socials = [");
-          tomlLines.push("  { platform = \"" + escToml(socObj.platform) + "\", url = \"" + escToml(socObj.url) + "\" }");
-          tomlLines.push("]");
-        }
-        lastPreparedText = tomlLines.join("\n") + "\n\n---\nJSON:\n" + JSON.stringify(payload, null, 2);
-      } else {
-        lastPreparedText = JSON.stringify(payload, null, 2);
-      }
+      var noteLines = [
+        "Request: " + (state.drawerMode === "report" ? "Correction / Problem Report" : "Add a Listing"),
+        "Directory: " + cfg.title,
+        "Listing name: " + nm,
+        "URL: " + u
+      ];
+      if (locVal) noteLines.push("Location: " + locVal);
+      if (dtRaw) noteLines.push("Date / window: " + dtRaw);
+      if (fmtVal) noteLines.push("Format: " + fmtVal);
+      if (feeVal) noteLines.push("Fee / admission: " + feeVal);
+      if (socObj) noteLines.push("Social link: " + socObj.url);
+      if (mail) noteLines.push("Submitted by: " + mail);
+      if (notesVal) noteLines.push("Notes: " + notesVal);
+      lastPreparedText = noteLines.join("\n");
 
       try {
         var key = "bib_canuckos_drafts_v1";
@@ -1072,13 +1126,19 @@
 
       var contactEmail = (root.getAttribute("data-contact-email") || "").trim();
       var subj = "[Canuckos] " + (state.drawerMode === "report" ? "Correction: " : "Add listing: ") + nm;
-      var mailBody = "Canuckos listing submission (" + mode + ")\n\n" + lastPreparedText;
-      drMailBtn.href = "mailto:" + encodeURIComponent(contactEmail) + "?subject=" + encodeURIComponent(subj) + "&body=" + encodeURIComponent(mailBody);
-      drMailBtn.hidden = false;
+      var mailBody = "Canuckos listing note (" + cfg.title + ")\n\n" + lastPreparedText;
+      if (contactEmail) {
+        drMailBtn.href = "mailto:" + encodeURIComponent(contactEmail) + "?subject=" + encodeURIComponent(subj) + "&body=" + encodeURIComponent(mailBody);
+        drMailBtn.hidden = false;
+        drStatus.textContent = "Ready below. Click Email to editor to open a pre-filled email draft, or Copy note for email.";
+      } else {
+        drMailBtn.removeAttribute("href");
+        drMailBtn.hidden = true;
+        drStatus.textContent = "Ready below. Click Copy note for email to paste into your email or message.";
+      }
       drCopyBtn.hidden = false;
       drPreview.textContent = lastPreparedText;
       drPreview.hidden = false;
-      drStatus.textContent = "Ready below. Click Email to editor to open a pre-filled email draft, or Copy TOML / JSON directly.";
       audit.push("drawer_submit", { mode: mode, action: payload.action, name: nm });
     });
 
@@ -1086,7 +1146,7 @@
       if (!lastPreparedText) return;
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(lastPreparedText).then(function () {
-          drStatus.textContent = "Copied TOML / JSON block to clipboard.";
+          drStatus.textContent = "Copied note for email to clipboard.";
         }).catch(function () {
           drStatus.textContent = "Clipboard copy was blocked by the browser.";
         });
@@ -1095,11 +1155,263 @@
       }
     });
 
-    // 4. Search and Filter Toolbar
+    // 3b. Public Lending Right (PLR) Strip and Expandable Details (/money mode)
+    function createPlrChevronSvg() {
+      var ns = "http://www.w3.org/2000/svg";
+      var svg = document.createElementNS(ns, "svg");
+      svg.setAttribute("class", "ck-plr-chevron");
+      svg.setAttribute("viewBox", "0 0 24 24");
+      svg.setAttribute("width", "14");
+      svg.setAttribute("height", "14");
+      svg.setAttribute("fill", "none");
+      svg.setAttribute("stroke", "currentColor");
+      svg.setAttribute("stroke-width", "2.2");
+      svg.setAttribute("stroke-linecap", "round");
+      svg.setAttribute("stroke-linejoin", "round");
+      svg.setAttribute("aria-hidden", "true");
+      var poly = document.createElementNS(ns, "polyline");
+      poly.setAttribute("points", "6 9 12 15 18 9");
+      svg.appendChild(poly);
+      return svg;
+    }
+
+    function renderPlrCard(plr) {
+      if (!plrWrap || !plr) return;
+      var plrDismissed = false;
+      try {
+        plrDismissed = window.sessionStorage.getItem(PLR_DISMISS_KEY) === "1";
+      } catch (e) {
+        plrDismissed = false;
+      }
+      plrWrap.innerHTML = "";
+      if (plrDismissed) {
+        plrWrap.hidden = true;
+        return;
+      }
+      plrWrap.hidden = false;
+
+      var now = new Date();
+      var y = now.getFullYear();
+      var startM = Number(plr.window_start_month || 2);
+      var startD = Number(plr.window_start_day || 15);
+      var endM = Number(plr.window_end_month || 5);
+      var endD = Number(plr.window_end_day || 1);
+      var todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+      var winStartUtc = Date.UTC(y, startM - 1, startD);
+      var winEndUtc = Date.UTC(y, endM - 1, endD);
+
+      var statusText = "";
+      var isWindowOpen = (todayUtc >= winStartUtc && todayUtc <= winEndUtc);
+      var remDateIso = String(plr.next_reminder_date || "");
+      if (isWindowOpen) {
+        var daysLeft = Math.max(0, Math.round((winEndUtc - todayUtc) / 86400000));
+        statusText = "Registration Open Now (" + daysLeft + " days left until May 1)";
+      } else {
+        var nextYr = todayUtc > winStartUtc ? (y + 1) : y;
+        var nextStartUtc = Date.UTC(nextYr, startM - 1, startD);
+        var daysUntil = Math.max(1, Math.round((nextStartUtc - todayUtc) / 86400000));
+        statusText = "Opens Feb 15, " + nextYr + " (in " + daysUntil + " days)";
+        remDateIso = String(nextYr) + "-02-15";
+      }
+      if (!remDateIso) remDateIso = String(y + 1) + "-02-15";
+
+      var strip = el("div", "ck-plr-strip");
+      var stripText = el("p", "ck-plr-strip__text");
+      stripText.appendChild(el("strong", "", "Public Lending Right (PLR): "));
+      stripText.appendChild(document.createTextNode(
+        plr.summary || "Annual federal payments to Canadian writers, translators, illustrators, photographers, narrators, and editors with original written work whose books are held in Canadian public libraries."
+      ));
+      strip.appendChild(stripText);
+
+      var stripActions = el("div", "ck-plr-strip__actions");
+      var expandBtn = el("button", "ck-btn ck-btn--compact ck-plr-strip__toggle");
+      expandBtn.type = "button";
+      expandBtn.setAttribute("aria-expanded", "false");
+      var expandLabel = el("span", "", "Click to expand details");
+      expandBtn.appendChild(expandLabel);
+      expandBtn.appendChild(createPlrChevronSvg());
+
+      function dismissPlr() {
+        plrWrap.hidden = true;
+        try {
+          window.sessionStorage.setItem(PLR_DISMISS_KEY, "1");
+        } catch (e) { }
+        audit.push("plr_dismiss", { mode: mode });
+      }
+
+      var stripClose = el("button", "ck-newsletter-strip__close ck-plr-strip__close", "\u00d7");
+      stripClose.type = "button";
+      stripClose.setAttribute("aria-label", "Dismiss Public Lending Right notice");
+      stripClose.title = "Dismiss";
+      stripClose.addEventListener("click", dismissPlr);
+
+      stripActions.appendChild(expandBtn);
+      stripActions.appendChild(stripClose);
+      strip.appendChild(stripActions);
+
+      var panel = el("div", "ck-plr-panel");
+      var panelId = "ck-plr-panel-" + mode;
+      panel.id = panelId;
+      panel.hidden = true;
+      expandBtn.setAttribute("aria-controls", panelId);
+
+      var isOfficialVerified = false;
+      var verDateStr = String(plr.facts_verified_date || plr.last_verified || "").trim();
+      var maxAgeDays = Number(plr.max_verified_age_days || 14);
+      if (plr.official_verified === true && plr.facts_verified === true && verDateStr) {
+        var verParsed = parseIsoDate(verDateStr);
+        if (verParsed) {
+          var ageDays = Math.round((todayUtc - verParsed.utcMs) / 86400000);
+          if (ageDays >= -1 && ageDays <= maxAgeDays) {
+            isOfficialVerified = true;
+          }
+        }
+      }
+
+      var panelHead = el("div", "ck-plr-panel__head");
+      var headLeft = el("div", "ck-plr-panel__head-main");
+      headLeft.appendChild(el("h2", "ck-plr-card__title", plr.title || "Public Lending Right (PLR) Program"));
+      var sumBadges = el("div", "ck-plr-card__badges");
+      if (isOfficialVerified) {
+        sumBadges.appendChild(el("span", isWindowOpen ? "ck-badge ck-badge--open" : "ck-badge", statusText));
+        sumBadges.appendChild(el("span", "ck-badge", plr.cost_label || "$0 - Free to register"));
+        if (plr.min_payment_cad) {
+          sumBadges.appendChild(el("span", "ck-badge", plr.min_payment_cad + " minimum payout"));
+        }
+        sumBadges.appendChild(el("span", "ck-badge ck-badge--open", "Facts verified " + verDateStr));
+      } else {
+        sumBadges.appendChild(el("span", "ck-badge", plr.cost_label || "$0 - Free to register"));
+        sumBadges.appendChild(el("span", "ck-badge ck-badge--urgent", "Confirm current rules on publiclendingright.ca"));
+      }
+      headLeft.appendChild(sumBadges);
+      panelHead.appendChild(headLeft);
+
+      var headRight = el("div", "ck-plr-panel__head-actions");
+      var collapseBtn = el("button", "ck-btn ck-btn--compact ck-plr-collapse-btn");
+      collapseBtn.type = "button";
+      collapseBtn.setAttribute("aria-expanded", "true");
+      collapseBtn.setAttribute("aria-controls", panelId);
+      collapseBtn.appendChild(createPlrChevronSvg());
+      collapseBtn.appendChild(el("span", "", "Collapse"));
+      headRight.appendChild(collapseBtn);
+
+      var panelClose = el("button", "ck-newsletter-strip__close ck-plr-strip__close", "\u00d7");
+      panelClose.type = "button";
+      panelClose.setAttribute("aria-label", "Dismiss Public Lending Right notice");
+      panelClose.title = "Dismiss";
+      panelClose.addEventListener("click", dismissPlr);
+      headRight.appendChild(panelClose);
+      panelHead.appendChild(headRight);
+      panel.appendChild(panelHead);
+
+      var body = el("div", "ck-plr-card__body");
+      var unverifiedOverview = "Administered by the PLR Commission (Canada Council for the Arts). Confirm current registration dates, hit rate, maximum payout, and eligibility rules directly on publiclendingright.ca.";
+      var overviewText = isOfficialVerified
+        ? (plr.overview || unverifiedOverview)
+        : unverifiedOverview;
+      body.appendChild(el("p", "ck-plr-card__desc", overviewText));
+
+      if (isOfficialVerified && Array.isArray(plr.eligibility_checklist) && plr.eligibility_checklist.length > 0) {
+        var chkTitle = el("p", "ck-plr-card__check-head", "Official PLR Eligibility Summary (verified " + verDateStr + ")");
+        body.appendChild(chkTitle);
+        var ul = el("ul", "ck-plr-card__checklist");
+        for (var ci = 0; ci < plr.eligibility_checklist.length; ci++) {
+          ul.appendChild(el("li", "", plr.eligibility_checklist[ci]));
+        }
+        body.appendChild(ul);
+      } else {
+        var unvTitle = el("p", "ck-plr-card__check-head", "PLR Eligibility Summary (unverified - check publiclendingright.ca for updates)");
+        body.appendChild(unvTitle);
+        body.appendChild(el("p", "ck-plr-card__desc", "Automated fact verification against publiclendingright.ca is pending or expired, so specific thresholds, rates, and eligibility bullets are withheld here. Check publiclendingright.ca directly for current rules."));
+      }
+
+      var eligHref = isHumanHtmlUrl(plr.eligibility_url) ? plr.eligibility_url : "https://publiclendingright.ca/eligibility";
+      var mainHref = isHumanHtmlUrl(plr.url) ? plr.url : "https://publiclendingright.ca/";
+      var plrReminderItem = {
+        id: "plr-reminder-" + remDateIso,
+        name: "Public Lending Right (PLR) Registration Opens - publiclendingright.ca",
+        start_date: remDateIso,
+        end_date: remDateIso,
+        dates: "Annual registration period: February 15 to May 1",
+        location: "Canada (Online at publiclendingright.ca)",
+        call_url: mainHref,
+        main_url: mainHref,
+        notes: "Register eligible Canadian print books, e-books, or commercial human-narrated audiobooks published in the last 5 years with PLR between February 15 and May 1 (max 20 new titles/year; free to register)."
+      };
+
+      var actions = el("div", "ck-plr-card__actions");
+      var siteBtn = el("a", "ck-btn ck-btn--primary ck-btn--compact", "Visit publiclendingright.ca");
+      siteBtn.href = mainHref;
+      siteBtn.target = "_blank";
+      siteBtn.rel = "noopener noreferrer";
+      siteBtn.appendChild(createExternalLinkIconSvg());
+      siteBtn.addEventListener("click", function () {
+        audit.push("outbound_click", { mode: mode, id: "plr-portal", name: "Public Lending Right" });
+      });
+      actions.appendChild(siteBtn);
+
+      var eligBtn = el("a", "ck-btn ck-btn--compact", isOfficialVerified ? "Official eligibility criteria" : "Check current eligibility criteria");
+      eligBtn.href = eligHref;
+      eligBtn.target = "_blank";
+      eligBtn.rel = "noopener noreferrer";
+      eligBtn.appendChild(createExternalLinkIconSvg());
+      actions.appendChild(eligBtn);
+
+      var gcalPlrUrl = buildGoogleCalendarUrl(plrReminderItem);
+      if (gcalPlrUrl) {
+        var gcalPlrBtn = el("a", "ck-btn ck-btn--compact");
+        gcalPlrBtn.href = gcalPlrUrl;
+        gcalPlrBtn.target = "_blank";
+        gcalPlrBtn.rel = "noopener noreferrer";
+        gcalPlrBtn.appendChild(createCalendarIconSvg());
+        gcalPlrBtn.appendChild(el("span", "", "Add Feb 15 Reminder (Google Calendar)"));
+        gcalPlrBtn.addEventListener("click", function () {
+          audit.push("plr_reminder_gcal", { mode: mode, date: remDateIso });
+        });
+        actions.appendChild(gcalPlrBtn);
+      }
+
+      var icsPlrBtn = el("button", "ck-btn ck-btn--compact");
+      icsPlrBtn.type = "button";
+      icsPlrBtn.appendChild(createCalendarIconSvg());
+      icsPlrBtn.appendChild(el("span", "", "Download Reminder (.ics)"));
+      icsPlrBtn.addEventListener("click", function () {
+        downloadIcs(plrReminderItem);
+        audit.push("plr_reminder_ics", { mode: mode, date: remDateIso });
+      });
+      actions.appendChild(icsPlrBtn);
+
+      body.appendChild(actions);
+      panel.appendChild(body);
+
+      function setExpanded(nextOpen) {
+        var open = Boolean(nextOpen);
+        strip.hidden = open;
+        panel.hidden = !open;
+        expandBtn.setAttribute("aria-expanded", open ? "true" : "false");
+        collapseBtn.setAttribute("aria-expanded", open ? "true" : "false");
+        audit.push("plr_toggle", { mode: mode, expanded: open });
+      }
+
+      expandBtn.addEventListener("click", function () {
+        setExpanded(true);
+        collapseBtn.focus();
+      });
+      collapseBtn.addEventListener("click", function () {
+        setExpanded(false);
+        expandBtn.focus();
+      });
+
+      plrWrap.appendChild(strip);
+      plrWrap.appendChild(panel);
+    }
+
+    // 4. Search and Filter Toolbar (with Collapsible Mobile Filter Drawer on <= 768px)
     var toolbar = el("div", "ck-toolbar");
     var controlsGrid = el("div", "ck-controls-grid");
 
-    var searchField = el("div", "ck-field");
+    var searchRow = el("div", "ck-search-mobile-row");
+    var searchField = el("div", "ck-field ck-field--search");
     var searchId = "ck-search-" + mode + "-" + Math.floor(Math.random() * 100000);
     var searchLabel = el("label", "ck-label", "Search");
     searchLabel.setAttribute("for", searchId);
@@ -1110,7 +1422,21 @@
     searchInput.autocomplete = "off";
     searchField.appendChild(searchLabel);
     searchField.appendChild(searchInput);
-    controlsGrid.appendChild(searchField);
+    searchRow.appendChild(searchField);
+
+    var mobileFilterBtn = el("button", "ck-btn ck-btn--compact ck-mobile-filter-toggle", "Filters");
+    mobileFilterBtn.type = "button";
+    mobileFilterBtn.setAttribute("aria-expanded", "false");
+    mobileFilterBtn.addEventListener("click", function () {
+      state.mobileFiltersOpen = !state.mobileFiltersOpen;
+      toolbar.classList.toggle("is-filters-open", state.mobileFiltersOpen);
+      mobileFilterBtn.setAttribute("aria-expanded", state.mobileFiltersOpen ? "true" : "false");
+      audit.push("mobile_filters_toggle", { mode: mode, open: state.mobileFiltersOpen });
+    });
+    searchRow.appendChild(mobileFilterBtn);
+    controlsGrid.appendChild(searchRow);
+
+    var secondarySelects = el("div", "ck-secondary-selects ck-mobile-collapsible");
 
     var locField = el("div", "ck-field");
     var locId = "ck-loc-" + mode + "-" + Math.floor(Math.random() * 100000);
@@ -1121,7 +1447,7 @@
     locSelect.appendChild(new Option("All of Canada", ""));
     locField.appendChild(locLabel);
     locField.appendChild(locSelect);
-    controlsGrid.appendChild(locField);
+    secondarySelects.appendChild(locField);
 
     var formatSelect = null;
     if (cfg.showFormat) {
@@ -1137,7 +1463,7 @@
       formatSelect.appendChild(new Option("Hybrid", "hybrid"));
       fmtField.appendChild(fmtLabel);
       fmtField.appendChild(formatSelect);
-      controlsGrid.appendChild(fmtField);
+      secondarySelects.appendChild(fmtField);
     }
 
     var sortField = el("div", "ck-field");
@@ -1147,64 +1473,107 @@
     var sortSelect = el("select", "ck-select");
     sortSelect.id = sortId;
     sortSelect.appendChild(new Option("Upcoming or Soonest", "default"));
+    if (cfg.showPaysWriters) {
+      sortSelect.appendChild(new Option("Paid acceptances first", "paid_first"));
+    }
     sortSelect.appendChild(new Option("Name A to Z", "name_asc"));
     sortSelect.appendChild(new Option("Name Z to A", "name_desc"));
     sortSelect.appendChild(new Option("Location A to Z", "loc_asc"));
     sortSelect.appendChild(new Option("Recently Verified", "verified_desc"));
     sortField.appendChild(sortLabel);
     sortField.appendChild(sortSelect);
-    controlsGrid.appendChild(sortField);
+    secondarySelects.appendChild(sortField);
 
+    controlsGrid.appendChild(secondarySelects);
     toolbar.appendChild(controlsGrid);
 
     // Facet filter pills (zero-count pills auto-hidden)
     // On Aggregate hub, put the 4 stream combiner pills in their own dedicated row ABOVE status pills
     var streamPillsRow = null;
     if (cfg.isAggregate) {
-      streamPillsRow = el("div", "ck-pills-row ck-pills-row--streams");
+      streamPillsRow = el("div", "ck-pills-row ck-pills-row--streams ck-pills-row--scroll");
       streamPillsRow.setAttribute("role", "group");
       streamPillsRow.setAttribute("aria-label", "Canuckos directory streams");
     }
 
-    var pillsRow = el("div", "ck-pills-row");
+    var moneyCatPillsRow = null;
+    var moneyCatButtons = {};
+    if (cfg.showMoneyFilters) {
+      moneyCatPillsRow = el("div", "ck-pills-row ck-pills-row--money-cats ck-pills-row--scroll");
+      moneyCatPillsRow.setAttribute("role", "group");
+      moneyCatPillsRow.setAttribute("aria-label", "Money categories");
+      var moneyCatSpecs = [
+        { key: "", label: "All" },
+        { key: "grants", label: "Grants" },
+        { key: "residencies", label: "Residencies" },
+        { key: "jobs", label: "Jobs" },
+        { key: "prizes", label: "Cash Prizes" }
+      ];
+      for (var mIdx = 0; mIdx < moneyCatSpecs.length; mIdx++) {
+        (function (spec) {
+          var btn = el("button", "ck-pill");
+          btn.type = "button";
+          btn.setAttribute("aria-pressed", spec.key === "" ? "true" : "false");
+          btn.appendChild(el("span", "", spec.label));
+          var cnt = el("span", "ck-pill__count", "");
+          btn.appendChild(cnt);
+          btn.addEventListener("click", function () {
+            state.moneyCategory = spec.key;
+            if (spec.key !== "jobs" && spec.key !== "") {
+              state.liveJobsOnly = false;
+            }
+            state.userToggledPast = false;
+            syncPills();
+            renderList();
+            audit.push("filter_change", { mode: mode, facet: "money_category", value: spec.key || "all" });
+          });
+          moneyCatButtons[spec.key || "all"] = { btn: btn, countEl: cnt };
+          moneyCatPillsRow.appendChild(btn);
+        })(moneyCatSpecs[mIdx]);
+      }
+    }
+
+    var pillsRow = el("div", "ck-pills-row ck-pills-row--scroll");
     pillsRow.setAttribute("role", "group");
     pillsRow.setAttribute("aria-label", "Directory quick filters");
 
     var attrPillsRow = null;
     if (!cfg.isAggregate) {
-      attrPillsRow = el("div", "ck-pills-row ck-pills-row--attrs");
+      attrPillsRow = el("div", "ck-pills-row ck-pills-row--attrs ck-pills-row--scroll");
       attrPillsRow.setAttribute("role", "group");
       attrPillsRow.setAttribute("aria-label", "Additional directory filters");
     }
 
     var statusButtons = {};
-    var statusSpecs = [
-      { key: "active", label: cfg.activeLabel || "Open and Ongoing" },
-      { key: "open", label: cfg.openLabel },
-      { key: "ongoing", label: cfg.ongoingLabel },
-      { key: "past", label: cfg.pastLabel }
-    ];
-    for (var sIdx = 0; sIdx < statusSpecs.length; sIdx++) {
-      (function (spec) {
-        var btn = el("button", "ck-pill");
-        btn.type = "button";
-        btn.setAttribute("aria-pressed", spec.key === "active" ? "true" : "false");
-        btn.appendChild(el("span", "", spec.label));
-        var cnt = el("span", "ck-pill__count", "");
-        btn.appendChild(cnt);
-        btn.addEventListener("click", function () {
-          state.statusFilter = spec.key;
-          state.userToggledPast = false;
-          state.userPickedCalYear = false;
-          state.calMonth = null;
-          state.calDay = null;
-          syncPills();
-          renderList();
-          audit.push("filter_change", { mode: mode, facet: "status", value: spec.key });
-        });
-        statusButtons[spec.key] = { btn: btn, countEl: cnt };
-        pillsRow.appendChild(btn);
-      })(statusSpecs[sIdx]);
+    if (!cfg.showMoneyFilters) {
+      var statusSpecs = [
+        { key: "active", label: cfg.activeLabel || "Open and Ongoing" },
+        { key: "open", label: cfg.openLabel },
+        { key: "ongoing", label: cfg.ongoingLabel },
+        { key: "past", label: cfg.pastLabel }
+      ];
+      for (var sIdx = 0; sIdx < statusSpecs.length; sIdx++) {
+        (function (spec) {
+          var btn = el("button", "ck-pill");
+          btn.type = "button";
+          btn.setAttribute("aria-pressed", spec.key === "active" ? "true" : "false");
+          btn.appendChild(el("span", "", spec.label));
+          var cnt = el("span", "ck-pill__count", "");
+          btn.appendChild(cnt);
+          btn.addEventListener("click", function () {
+            state.statusFilter = spec.key;
+            state.userToggledPast = false;
+            state.userPickedCalYear = false;
+            state.calMonth = null;
+            state.calDay = null;
+            syncPills();
+            renderList();
+            audit.push("filter_change", { mode: mode, facet: "status", value: spec.key });
+          });
+          statusButtons[spec.key] = { btn: btn, countEl: cnt };
+          pillsRow.appendChild(btn);
+        })(statusSpecs[sIdx]);
+      }
     }
 
     var toggleButtons = {};
@@ -1235,10 +1604,20 @@
       destRow.appendChild(btn);
     }
 
-    addTogglePill("fee_free", "Fee-Free", function () { return state.feeFreeOnly; }, function (v) { state.feeFreeOnly = v; });
+    addTogglePill("fee_free", cfg.showMoneyFilters ? "No-Fee Only" : "Fee-Free", function () { return state.feeFreeOnly; }, function (v) { state.feeFreeOnly = v; });
 
-    if (cfg.showPaysWriters) {
-      addTogglePill("pays_writers", "Pays Writers", function () { return state.paysWritersOnly; }, function (v) { state.paysWritersOnly = v; });
+    if (cfg.showMoneyFilters) {
+      addTogglePill("indigenous", "Indigenous", function () { return state.indigenousOnly; }, function (v) { state.indigenousOnly = v; });
+      addTogglePill("live_jobs", "Live Jobs Only", function () { return state.liveJobsOnly; }, function (v) {
+        state.liveJobsOnly = v;
+        if (v) state.moneyCategory = "jobs";
+      });
+    }
+    if (cfg.showPaysWriters && !cfg.isAggregate) {
+      addTogglePill("pays_writers", "Paid acceptances", function () { return state.paysWritersOnly; }, function (v) { state.paysWritersOnly = v; });
+      if (toggleButtons.pays_writers) {
+        toggleButtons.pays_writers.btn.title = "Show only calls with verified paid acceptances";
+      }
     }
     if (cfg.showSubmittable) {
       addTogglePill("submittable", "Submittable", function () { return state.submittableOnly; }, function (v) { state.submittableOnly = v; });
@@ -1294,6 +1673,23 @@
           );
         })(aggStreamSpecs[aIdx]);
       }
+      if (cfg.showPaysWriters) {
+        addTogglePill(
+          "pays_writers",
+          "Paid acceptances",
+          function () { return state.paysWritersOnly; },
+          function (v) {
+            state.paysWritersOnly = v;
+            if (v) {
+              state.activeStreams.submissions = true;
+            }
+          },
+          streamPillsRow
+        );
+        if (toggleButtons.pays_writers) {
+          toggleButtons.pays_writers.btn.title = "Show only listings with verified paid acceptances";
+        }
+      }
       aggDrillLink = el("a", "ck-drilldown-link", "");
       aggDrillLink.hidden = true;
       streamPillsRow.appendChild(aggDrillLink);
@@ -1311,6 +1707,9 @@
       state.lineageOnly = false;
       state.grantCategory = "";
       state.grantScopeGroup = "";
+      state.moneyCategory = "";
+      state.indigenousOnly = false;
+      state.liveJobsOnly = false;
       state.activeStreams.submissions = true;
       state.activeStreams.events = true;
       state.activeStreams.workshops = true;
@@ -1330,15 +1729,28 @@
       renderList();
       audit.push("filter_change", { mode: mode, facet: "reset" });
     });
-    if (cfg.isAggregate && streamPillsRow) {
+
+    if (cfg.showMoneyFilters && moneyCatPillsRow) {
+      toolbar.appendChild(moneyCatPillsRow);
+      if (attrPillsRow) {
+        attrPillsRow.classList.add("ck-mobile-collapsible");
+        attrPillsRow.appendChild(resetBtn);
+        toolbar.appendChild(attrPillsRow);
+      } else {
+        moneyCatPillsRow.appendChild(resetBtn);
+      }
+    } else if (cfg.isAggregate && streamPillsRow) {
       streamPillsRow.appendChild(resetBtn);
       toolbar.appendChild(streamPillsRow);
+      pillsRow.classList.add("ck-mobile-collapsible");
       toolbar.appendChild(pillsRow);
     } else if (attrPillsRow) {
+      attrPillsRow.classList.add("ck-mobile-collapsible");
       attrPillsRow.appendChild(resetBtn);
       toolbar.appendChild(pillsRow);
       toolbar.appendChild(attrPillsRow);
     } else {
+      pillsRow.classList.add("ck-mobile-collapsible");
       pillsRow.appendChild(resetBtn);
       toolbar.appendChild(pillsRow);
     }
@@ -1476,6 +1888,7 @@
       state.userPickedCalYear = false;
       state.calMonth = null;
       state.calDay = null;
+      syncPills();
       renderList();
       audit.push("filter_change", { mode: mode, facet: "location", value: state.locationFilter });
     });
@@ -1495,9 +1908,28 @@
 
     sortSelect.addEventListener("change", function () {
       state.sortBy = sortSelect.value || "default";
+      syncPills();
       renderList();
       audit.push("sort_change", { mode: mode, sort: state.sortBy });
     });
+
+    function countActiveSecondaryFilters() {
+      var n = 0;
+      if (state.locationFilter) n++;
+      if (state.formatFilter) n++;
+      if (state.sortBy && state.sortBy !== "default") n++;
+      if (state.feeFreeOnly) n++;
+      if (state.paysWritersOnly) n++;
+      if (state.submittableOnly) n++;
+      if (state.recurringOnly) n++;
+      if (state.lineageOnly) n++;
+      if (state.grantCategory) n++;
+      if (state.grantScopeGroup) n++;
+      if (state.indigenousOnly) n++;
+      if (state.liveJobsOnly) n++;
+      if (!cfg.showMoneyFilters && state.statusFilter && state.statusFilter !== "active") n++;
+      return n;
+    }
 
     function syncPills() {
       var sKeys = Object.keys(statusButtons);
@@ -1505,10 +1937,20 @@
         var sk = sKeys[i];
         statusButtons[sk].btn.setAttribute("aria-pressed", state.statusFilter === sk ? "true" : "false");
       }
+      var mKeys = Object.keys(moneyCatButtons);
+      for (var mi = 0; mi < mKeys.length; mi++) {
+        var mk = mKeys[mi];
+        var expected = mk === "all" ? "" : mk;
+        moneyCatButtons[mk].btn.setAttribute("aria-pressed", state.moneyCategory === expected ? "true" : "false");
+      }
       var tKeys = Object.keys(toggleButtons);
       for (var j = 0; j < tKeys.length; j++) {
         var tk = tKeys[j];
         toggleButtons[tk].btn.setAttribute("aria-pressed", toggleButtons[tk].getter() ? "true" : "false");
+      }
+      if (mobileFilterBtn) {
+        var activeCnt = countActiveSecondaryFilters();
+        mobileFilterBtn.textContent = activeCnt > 0 ? ("Filters (" + activeCnt + ")") : "Filters";
       }
       if (aggDrillLink) {
         var onSpecs = [];
@@ -1616,7 +2058,7 @@
 
     function createUbudSocialLink(plat, url, orgName) {
       var spec = UBUD_SOCIAL_SVGS[plat];
-      if (!spec || !url) return null;
+      if (!spec || !url || !isHumanHtmlUrl(url)) return null;
       var a = document.createElement("a");
       a.className = "ck-social-link";
       a.href = url;
@@ -1727,24 +2169,50 @@
 
       var pastDatesEligible = 0;
       var grantN = 0, residencyN = 0, fedN = 0, provN = 0, muniN = 0, wirN = 0;
+      var moneyGrantsN = 0, moneyResN = 0, moneyJobsN = 0, moneyLiveJobsN = 0, moneyPrizesN = 0, indigenousN = 0;
+      var livePaidN = 0, totalPaidN = 0;
       var streamCounts = { submissions: 0, events: 0, workshops: 0, "book-fairs": 0 };
       for (var pi = 0; pi < state.items.length; pi++) {
         var pit = state.items[pi];
+        var pitPast = Boolean(pit.is_past || pit.status_group === "past");
         if (hasAtLeastMonthBetweenEditions(pit.history)) pastDatesEligible++;
         if (pit.category === "grant") grantN++;
         if (pit.category === "residency") residencyN++;
+        if (pit.category === "grants") moneyGrantsN++;
+        if (pit.category === "residencies") moneyResN++;
+        if (pit.category === "jobs") {
+          moneyJobsN++;
+          if (pit.listing_kind === "live_posting") moneyLiveJobsN++;
+        }
+        if (pit.category === "prizes") moneyPrizesN++;
+        if (pit.indigenous) indigenousN++;
+        if (pit.pays_writers) {
+          totalPaidN++;
+          if (!pitPast) livePaidN++;
+        }
         var sc = String(pit.scope || "").toLowerCase();
         if (sc === "federal" || sc === "national") fedN++;
         else if (sc === "provincial" || sc === "territorial") provN++;
         else if (sc === "municipal") muniN++;
         else if (sc === "writer-in-residence") wirN++;
-        if (pit._stream && !pit.is_past && pit.status_group !== "past") {
+        if (pit._stream && !pitPast) {
           streamCounts[pit._stream] = (streamCounts[pit._stream] || 0) + 1;
         }
       }
 
+      setPillCount(moneyCatButtons.all, state.items.length, true);
+      setPillCount(moneyCatButtons.grants, moneyGrantsN, true);
+      setPillCount(moneyCatButtons.residencies, moneyResN, true);
+      setPillCount(moneyCatButtons.jobs, moneyJobsN, true);
+      setPillCount(moneyCatButtons.prizes, moneyPrizesN, true);
+
       setPillCount(toggleButtons.fee_free, counts.fee_free, false);
-      setPillCount(toggleButtons.pays_writers, counts.pays_writers, false);
+      setPillCount(toggleButtons.indigenous, indigenousN, false);
+      setPillCount(toggleButtons.live_jobs, moneyLiveJobsN, false);
+      if (toggleButtons.pays_writers) {
+        var paidBadgeN = state.items.length > 0 ? livePaidN : Number(counts.pays_writers || 0);
+        setPillCount(toggleButtons.pays_writers, paidBadgeN, true);
+      }
       setPillCount(toggleButtons.submittable, counts.submittable, false);
       setPillCount(toggleButtons.online_quick, counts.online, false);
       setPillCount(toggleButtons.inperson_quick, counts.in_person, false);
@@ -1771,10 +2239,11 @@
           }
         }
         attrPillsRow.hidden = !anyAttrVisible;
+        var fallbackResetRow = moneyCatPillsRow || pillsRow;
         if (anyAttrVisible && resetBtn.parentNode !== attrPillsRow) {
           attrPillsRow.appendChild(resetBtn);
-        } else if (!anyAttrVisible && resetBtn.parentNode !== pillsRow) {
-          pillsRow.appendChild(resetBtn);
+        } else if (!anyAttrVisible && resetBtn.parentNode !== fallbackResetRow) {
+          fallbackResetRow.appendChild(resetBtn);
         }
       }
     }
@@ -1788,12 +2257,17 @@
         item.province,
         item.platform,
         item.dates,
-        item.fee,
+        item.category === "jobs" ? "" : item.fee,
         item.pay,
         item.notes,
         item.status_badge,
         item.category,
-        item.scope
+        item.scope,
+        item.stipend_or_fee,
+        item.prize_badge,
+        item.listing_kind,
+        item.juried ? "juried" : "",
+        item.indigenous ? "indigenous first nations metis inuit" : ""
       ];
       if (Array.isArray(item.history) && item.history.length > 0) {
         for (var i = 0; i < item.history.length; i++) {
@@ -1814,6 +2288,9 @@
         state.lineageOnly ||
         state.grantCategory ||
         state.grantScopeGroup ||
+        state.moneyCategory ||
+        state.indigenousOnly ||
+        state.liveJobsOnly ||
         state.formatFilter ||
         state.locationFilter
       );
@@ -1822,6 +2299,15 @@
     function sortItems(arr) {
       if (state.sortBy === "default") return arr;
       return arr.slice().sort(function (a, b) {
+        if (state.sortBy === "paid_first") {
+          var pa = a.pays_writers ? 1 : 0;
+          var pb = b.pays_writers ? 1 : 0;
+          if (pa !== pb) return pb - pa;
+          var sa = a.status_group === "open" ? 2 : (a.status_group === "ongoing" ? 1 : 0);
+          var sb = b.status_group === "open" ? 2 : (b.status_group === "ongoing" ? 1 : 0);
+          if (sa !== sb) return sb - sa;
+          return String(a.name || "").localeCompare(String(b.name || ""));
+        }
         if (state.sortBy === "name_asc") {
           return String(a.name || "").localeCompare(String(b.name || ""));
         }
@@ -1858,6 +2344,9 @@
         if (state.lineageOnly && !hasAtLeastMonthBetweenEditions(it.history)) continue;
         if (cfg.isAggregate && it._stream && !state.activeStreams[it._stream]) continue;
         if (state.grantCategory && it.category !== state.grantCategory) continue;
+        if (state.moneyCategory && it.category !== state.moneyCategory) continue;
+        if (state.indigenousOnly && !it.indigenous) continue;
+        if (state.liveJobsOnly && it.listing_kind !== "live_posting") continue;
         if (state.grantScopeGroup) {
           var scLow = String(it.scope || "").toLowerCase();
           if (state.grantScopeGroup === "federal" && scLow !== "federal" && scLow !== "national") continue;
@@ -1909,7 +2398,7 @@
 
       // Title + verified badge
       var titleWrap = el("div", "ck-item__title-wrap");
-      var primaryHref = item.call_url || item.main_url || item.masthead_url || "";
+      var primaryHref = resolvePrimaryHref(item);
       if (primaryHref) {
         var nameLink = el("a", "ck-item__name", item.name);
         nameLink.href = primaryHref;
@@ -1972,26 +2461,36 @@
       }
       main.appendChild(titleWrap);
 
+      var rawStatusBadge = String(item.status_badge || "");
+      var isJuried = Boolean(item.juried) || /\(\s*juried\s*\)/i.test(rawStatusBadge);
+      var cleanStatusBadge = rawStatusBadge.replace(/\s*\(\s*juried\s*\)/ig, "").trim();
+
       // Compact metadata: Location, Dates, secondary links
       var meta = el("div", "ck-item__meta");
       if (item.location) {
         meta.appendChild(el("span", "ck-item__location", item.location));
       }
-      var dateText = item.dates || (item.status_badge && String(item.status_badge).trim().toLowerCase() !== "check site" ? item.status_badge : "");
+      var dateText = item.dates || (item.category !== "prizes" && cleanStatusBadge && cleanStatusBadge.toLowerCase() !== "check site" ? cleanStatusBadge : "");
       if (dateText) {
         meta.appendChild(el("span", "ck-item__dates", dateText));
       }
-      if (item.fee && !item.fee_free) {
+      if (item.fee && !item.fee_free && item.category !== "jobs") {
         meta.appendChild(el("span", "", "Cost: " + item.fee));
       }
-      if (item.main_url && item.main_url !== primaryHref) {
+      if (cfg.showMoneyFilters && item.pay) {
+        meta.appendChild(el("span", "ck-item__pay", item.category === "prizes" ? ("Prize: " + item.pay) : item.pay));
+      }
+      if (!cfg.showMoneyFilters && item.pay && item.pays_writers && String(item.pay).length > 32) {
+        meta.appendChild(el("span", "ck-item__pay", item.pay));
+      }
+      if (isHumanHtmlUrl(item.main_url) && item.main_url !== primaryHref) {
         var mLink = el("a", "ck-item__extlink", "Main site");
         mLink.href = item.main_url;
         mLink.target = "_blank";
         mLink.rel = "noopener noreferrer";
         meta.appendChild(mLink);
       }
-      if (item.is_submittable && item.submittable_url && item.submittable_url !== primaryHref) {
+      if (item.is_submittable && isHumanHtmlUrl(item.submittable_url) && item.submittable_url !== primaryHref) {
         var sLink = el("a", "ck-item__extlink", "Submittable");
         sLink.href = item.submittable_url;
         sLink.target = "_blank";
@@ -2006,8 +2505,31 @@
       if (cfg.isAggregate && item._stream_label) {
         right.appendChild(el("span", "ck-badge", item._stream_label));
       }
-      if (item.fee_free) right.appendChild(el("span", "ck-badge", "Fee-free"));
-      if (item.pays_writers) right.appendChild(el("span", "ck-badge", "Pays writers"));
+
+      if (cfg.showMoneyFilters) {
+        var catMap = { grants: "Grant", residencies: "Residency", jobs: (item.listing_kind === "live_posting" ? "Live Job" : "Job Board"), prizes: "Cash Prize" };
+        if (!state.moneyCategory && catMap[item.category]) {
+          right.appendChild(el("span", "ck-badge", catMap[item.category]));
+        }
+        if (item.indigenous) {
+          right.appendChild(el("span", "ck-badge ck-badge--open", "Indigenous"));
+        }
+        if (isJuried) {
+          right.appendChild(el("span", "ck-badge", "Juried"));
+        }
+        if (item.category === "residencies" && item.stipend_or_fee) {
+          right.appendChild(el("span", "ck-badge", item.stipend_or_fee));
+        }
+        if (item.category !== "prizes" && item.category !== "jobs" && item.fee_free) {
+          right.appendChild(el("span", "ck-badge", "$0 Fee"));
+        }
+      } else {
+        if (item.fee_free) right.appendChild(el("span", "ck-badge", "Fee-free"));
+        if (item.pays_writers) {
+          var paidTag = (item.pay && String(item.pay).length <= 32) ? String(item.pay) : "Paid acceptance";
+          right.appendChild(el("span", "ck-badge ck-badge--open", paidTag));
+        }
+      }
       if (cfg.showGrantFilters && item.scope) {
         right.appendChild(el("span", "ck-badge", item.scope));
       }
@@ -2083,16 +2605,16 @@
         right.appendChild(linBtn);
       }
 
-      if (item.status_badge) {
-        var isCheckSite = String(item.status_badge).trim().toLowerCase() === "check site";
-        var checkSiteHref = item.call_url || item.main_url || "";
+      if (cleanStatusBadge) {
+        var isCheckSite = cleanStatusBadge.toLowerCase() === "check site";
+        var checkSiteHref = resolvePrimaryHref(item);
         if (isCheckSite && checkSiteHref) {
           var csLink = el("a", "ck-pill ck-pill--ongoing ck-pill--link");
           csLink.href = checkSiteHref;
           csLink.target = "_blank";
           csLink.rel = "noopener noreferrer";
           csLink.title = "Open " + item.name + " website";
-          csLink.appendChild(document.createTextNode(item.status_badge));
+          csLink.appendChild(document.createTextNode(cleanStatusBadge));
           csLink.appendChild(createExternalLinkIconSvg());
           csLink.addEventListener("click", function () {
             audit.push("outbound_click", { mode: mode, id: item.id, name: item.name, source: "check_site_badge" });
@@ -2100,14 +2622,14 @@
           right.appendChild(csLink);
         } else {
           var bCls = "ck-badge";
-          if (item.status_badge === "Deadline soon" || item.status_badge === "This week" || item.status_badge === "Starts soon") {
+          if (cleanStatusBadge === "Deadline soon" || cleanStatusBadge === "This week" || cleanStatusBadge === "Starts soon") {
             bCls += " ck-badge--urgent";
           } else if (item.status_group === "open") {
             bCls += " ck-badge--open";
           } else if (item.is_past) {
             bCls += " ck-badge--past";
           }
-          right.appendChild(el("span", bCls, item.status_badge));
+          right.appendChild(el("span", bCls, cleanStatusBadge));
         }
       }
 
@@ -2332,7 +2854,7 @@
             bannerParts.push(undatedItems.length + " ongoing / check-site " + cfg.nounPlural + " listed below");
           }
         }
-        bannerEl.appendChild(el("p", "ck-cal-banner__text", bannerParts.join(" \u00b7 ")));
+        bannerEl.appendChild(el("p", "ck-cal-banner__text", bannerParts.join(" | ")));
 
         if (availableYears.length > 0 && (yearItems.length === 0 || availableYears.length > 1)) {
           var jumpWrap = el("div", "ck-cal-banner__jumps");
@@ -2699,7 +3221,7 @@
         var merged = [];
         var provSet = Object.create(null);
         var citySet = Object.create(null);
-        var openN = 0, ongoingN = 0, pastN = 0;
+        var openN = 0, ongoingN = 0, pastN = 0, feeFreeN = 0, paysWritersN = 0;
         var latestGen = "";
         var todayVal = "";
 
@@ -2719,6 +3241,8 @@
             if (isPast) pastN++;
             else if (copy.status_group === "open") openN++;
             else ongoingN++;
+            if (!isPast && copy.fee_free) feeFreeN++;
+            if (!isPast && copy.pays_writers) paysWritersN++;
             if (copy.province) provSet[copy.province] = true;
             if (copy.city) citySet[copy.city] = true;
             merged.push(copy);
@@ -2743,7 +3267,7 @@
           provinces: provs,
           cities: Object.keys(citySet).sort(),
           formats: [],
-          counts: { open: openN, ongoing: ongoingN, past: pastN, total: merged.length }
+          counts: { open: openN, ongoing: ongoingN, past: pastN, fee_free: feeFreeN, pays_writers: paysWritersN, total: merged.length }
         };
         state.generatedUtc = latestGen;
         state.today = todayVal;
@@ -2767,8 +3291,16 @@
         state.facets = payload.facets || null;
         state.generatedUtc = payload.generated_utc || "";
         state.today = payload.today || "";
+        state.plrMeta = payload.plr || null;
+        if (cfg.showPlrCard && state.plrMeta) {
+          renderPlrCard(state.plrMeta);
+        }
+        if (btnJobsRss && payload.jobs_rss_url) {
+          btnJobsRss.href = joinBase(feedBase, String(payload.jobs_rss_url).replace(/^data\//, ""));
+        }
         populateLocationSelect(state.facets);
         updateFacetCounts();
+        syncPills();
 
         if (cfg.chunked) {
           var chunks = Array.isArray(payload.chunks) ? payload.chunks : [];
