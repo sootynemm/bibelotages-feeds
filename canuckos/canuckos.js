@@ -731,6 +731,7 @@
       grantCategory: "",
       grantScopeGroup: "",
       moneyCategory: "",
+      moneyPlrFocus: false,
       indigenousOnly: false,
       liveJobsOnly: false,
       plrMeta: null,
@@ -1175,11 +1176,38 @@
       return svg;
     }
 
+    var plrSetExpandedRef = null;
+
+    function resolveMoneyBranch() {
+      var valid = { grants: "grants", residencies: "residencies", jobs: "jobs", prizes: "prizes", plr: "plr" };
+      var attr = String(root.getAttribute("data-money-branch") || "").trim().toLowerCase();
+      if (valid[attr]) return valid[attr];
+      try {
+        var sp = new URLSearchParams(window.location.search || "");
+        var q = String(sp.get("branch") || sp.get("section") || sp.get("category") || "").trim().toLowerCase();
+        if (valid[q]) return valid[q];
+      } catch (e) {}
+      try {
+        var h = String(window.location.hash || "").replace(/^#/, "").trim().toLowerCase();
+        if (valid[h]) return valid[h];
+      } catch (e2) {}
+      return "";
+    }
+
+    if (cfg.showMoneyFilters) {
+      var initBranch = resolveMoneyBranch();
+      if (initBranch === "plr") {
+        state.moneyPlrFocus = true;
+      } else if (initBranch) {
+        state.moneyCategory = initBranch;
+      }
+    }
+
     function renderPlrCard(plr) {
       if (!plrWrap || !plr) return;
       var plrDismissed = false;
       try {
-        plrDismissed = window.sessionStorage.getItem(PLR_DISMISS_KEY) === "1";
+        plrDismissed = !state.moneyPlrFocus && window.sessionStorage.getItem(PLR_DISMISS_KEY) === "1";
       } catch (e) {
         plrDismissed = false;
       }
@@ -1402,8 +1430,22 @@
         expandBtn.focus();
       });
 
+      plrSetExpandedRef = function (open, scrollInto) {
+        if (open) {
+          plrWrap.hidden = false;
+          try { window.sessionStorage.removeItem(PLR_DISMISS_KEY); } catch (e) {}
+        }
+        setExpanded(open);
+        if (scrollInto && plrWrap && typeof plrWrap.scrollIntoView === "function") {
+          try { plrWrap.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {}
+        }
+      };
+
       plrWrap.appendChild(strip);
       plrWrap.appendChild(panel);
+      if (state.moneyPlrFocus) {
+        setExpanded(true);
+      }
     }
 
     // 4. Search and Filter Toolbar (with Collapsible Mobile Filter Drawer on <= 768px)
@@ -1531,6 +1573,19 @@
           moneyCatPillsRow.appendChild(btn);
         })(moneyCatSpecs[mIdx]);
       }
+      var plrJumpBtn = el("button", "ck-pill");
+      plrJumpBtn.type = "button";
+      plrJumpBtn.setAttribute("aria-pressed", state.moneyPlrFocus ? "true" : "false");
+      plrJumpBtn.appendChild(el("span", "", "Public Lending Right"));
+      plrJumpBtn.addEventListener("click", function () {
+        state.moneyPlrFocus = !state.moneyPlrFocus;
+        plrJumpBtn.setAttribute("aria-pressed", state.moneyPlrFocus ? "true" : "false");
+        if (typeof plrSetExpandedRef === "function") {
+          plrSetExpandedRef(state.moneyPlrFocus, state.moneyPlrFocus);
+        }
+        audit.push("filter_change", { mode: mode, facet: "money_category", value: "plr" });
+      });
+      moneyCatPillsRow.appendChild(plrJumpBtn);
     }
 
     var pillsRow = el("div", "ck-pills-row ck-pills-row--scroll");
@@ -1708,6 +1763,7 @@
       state.grantCategory = "";
       state.grantScopeGroup = "";
       state.moneyCategory = "";
+      state.moneyPlrFocus = false;
       state.indigenousOnly = false;
       state.liveJobsOnly = false;
       state.activeStreams.submissions = true;
