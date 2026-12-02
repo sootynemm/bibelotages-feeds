@@ -1549,7 +1549,7 @@
         { key: "grants", label: "Grants" },
         { key: "residencies", label: "Residencies" },
         { key: "jobs", label: "Jobs" },
-        { key: "prizes", label: "Cash Prizes" }
+        { key: "prizes", label: "Contests and Awards" }
       ];
       for (var mIdx = 0; mIdx < moneyCatSpecs.length; mIdx++) {
         (function (spec) {
@@ -2563,7 +2563,7 @@
       }
 
       if (cfg.showMoneyFilters) {
-        var catMap = { grants: "Grant", residencies: "Residency", jobs: (item.listing_kind === "live_posting" ? "Live Job" : "Job Board"), prizes: "Cash Prize" };
+        var catMap = { grants: "Grant", residencies: "Residency", jobs: (item.listing_kind === "live_posting" ? "Live Job" : "Job Board"), prizes: "Contest / Award" };
         if (!state.moneyCategory && catMap[item.category]) {
           right.appendChild(el("span", "ck-badge", catMap[item.category]));
         }
