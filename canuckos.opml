@@ -2,7 +2,7 @@
 <opml version="2.0">
   <head>
     <title>Bibelotages Canuckos Feeds</title>
-    <dateCreated>2026-11-24T20:31:44Z</dateCreated>
+    <dateCreated>2026-12-01T23:59:29Z</dateCreated>
   </head>
   <body>
     <outline text="Writings" title="Writings">
@@ -21,6 +21,7 @@
       <outline type="rss" text="Astheure" title="Astheure" xmlUrl="https://astheure.com/feed/" htmlUrl="https://astheure.com/" description="Acadian and Francophone literary criticism and cultural journal (Track 4) (20 entries, latest 2024-04-16T18:04:17Z)"/>
       <outline type="rss" text="Baraka Books" title="Baraka Books" xmlUrl="https://www.barakabooks.com/feed/" htmlUrl="http://www.barakabooks.com/" description="Discovered Canadian literary feed"/>
       <outline type="rss" text="Bibelotages" title="Bibelotages" xmlUrl="https://bibelotages.com/blog/rss/" htmlUrl="https://bibelotages.com/blog/" description="Bibelotages Canadian literary dispatches, essays, and directory notes"/>
+      <outline type="rss" text="Bibelotages (YouTube)" title="Bibelotages (YouTube)" xmlUrl="https://www.youtube.com/feeds/videos.xml?channel_id=UCtpJpcqYiQMhSOSO2a95TSA" htmlUrl="https://www.youtube.com/@bibelotages" description="Bibelotages official YouTube channel Atom/RSS feed"/>
       <outline type="rss" text="Biblioasis" title="Biblioasis" xmlUrl="https://www.biblioasis.com/feed/" htmlUrl="https://biblioasis.com/" description="Verified HTTP 200 feed (10 entries, latest 2026-09-09T15:05:21Z)"/>
       <outline type="rss" text="Blank Spaces" title="Blank Spaces" xmlUrl="https://www.blankspaces.ca/news?format=rss" htmlUrl="https://www.blankspaces.ca/" description="Canadian literary magazine"/>
       <outline type="rss" text="Bloggamooga (Stuart Ross)" title="Bloggamooga (Stuart Ross)" xmlUrl="https://bloggamooga.blogspot.com/feeds/posts/default" htmlUrl="https://bloggamooga.blogspot.com/" description="Stuart Ross literary blog"/>
